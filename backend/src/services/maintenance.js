@@ -1,0 +1,84 @@
+import { query } from '../config/db.js';
+import { logger } from '../config/logger.js';
+import { encrypt, decrypt } from '../utils/crypto.js';
+import { getAdapter } from '../platforms/index.js';
+import { refreshToken } from '../integrations/instagram/instagram.api.js';
+import { logActivity, notify } from './activity.js';
+
+/** Instagram long-lived tokens last 60 days; refresh any expiring within 10 days. */
+async function refreshTokens() {
+  const rows = await query(
+    `SELECT id, workspace_id, username, access_token_enc FROM social_accounts
+      WHERE platform = 'instagram' AND status = 'active' AND is_simulated = 0
+        AND token_expires_at < NOW(3) + INTERVAL 10 DAY`
+  );
+  for (const a of rows) {
+    try {
+      const { accessToken, expiresIn } = await refreshToken(decrypt(a.access_token_enc));
+      await query(
+        'UPDATE social_accounts SET access_token_enc = ?, token_expires_at = NOW(3) + INTERVAL ? SECOND WHERE id = ?',
+        [encrypt(accessToken), expiresIn, a.id]
+      );
+      await logActivity({ workspaceId: a.workspace_id, category: 'account', action: 'account.token_refreshed', entityType: 'social_account', entityId: a.id, summary: `Access token renewed for @${a.username}` });
+    } catch (err) {
+      await query(`UPDATE social_accounts SET status = 'expired', status_message = ? WHERE id = ?`, [err.message.slice(0, 500), a.id]);
+      await notify(a.workspace_id, { level: 'warning', title: `Reconnect @${a.username}`, body: 'Its Instagram access could not be renewed.', link: '/app/accounts' });
+      await logActivity({ workspaceId: a.workspace_id, category: 'account', action: 'account.token_expired', entityType: 'social_account', entityId: a.id, summary: `Token refresh failed for @${a.username}: ${err.message}` });
+    }
+  }
+}
+
+/** Profile counts + one follower snapshot per account per day. */
+export async function syncAccount(account) {
+  const fields = await getAdapter(account.platform).syncAccount(account);
+  const keys = Object.keys(fields);
+  if (keys.length) {
+    await query(`UPDATE social_accounts SET ${keys.map((k) => `${k} = ?`).join(', ')}, last_synced_at = NOW(3) WHERE id = ?`, [...keys.map((k) => fields[k]), account.id]);
+  }
+  await query(
+    `INSERT INTO account_snapshots (social_account_id, snapshot_date, followers_count, following_count, media_count)
+     VALUES (?, UTC_DATE(), ?, ?, ?)
+     ON DUPLICATE KEY UPDATE followers_count = VALUES(followers_count), following_count = VALUES(following_count), media_count = VALUES(media_count)`,
+    [account.id, fields.followers_count ?? null, fields.following_count ?? null, fields.media_count ?? null]
+  );
+}
+
+async function syncAccounts() {
+  const rows = await query(
+    `SELECT * FROM social_accounts WHERE status = 'active' AND (last_synced_at IS NULL OR last_synced_at < NOW(3) - INTERVAL 6 HOUR)`
+  );
+  for (const a of rows) {
+    try { await syncAccount(a); } catch (err) { logger.warn({ err: err.message, accountId: a.id }, 'Account sync failed'); }
+  }
+}
+
+/** Post insights for the last 30 days, refreshed every 6 hours. */
+async function syncPostMetrics() {
+  const rows = await query(
+    `SELECT t.*, p.post_type, a.platform, a.access_token_enc, a.refresh_token_enc, a.token_expires_at, a.is_simulated, a.external_id
+       FROM post_targets t JOIN posts p ON p.id = t.post_id JOIN social_accounts a ON a.id = t.social_account_id
+      WHERE t.status = 'published' AND a.status = 'active' AND t.published_at > NOW(3) - INTERVAL 30 DAY
+        AND (t.metrics_synced_at IS NULL OR t.metrics_synced_at < NOW(3) - INTERVAL 6 HOUR)
+      LIMIT 200`
+  );
+  for (const t of rows) {
+    try {
+      const metrics = await getAdapter(t.platform).syncPostMetrics(
+        { id: t.social_account_id, access_token_enc: t.access_token_enc, refresh_token_enc: t.refresh_token_enc, token_expires_at: t.token_expires_at,
+          is_simulated: Boolean(t.is_simulated), external_id: t.external_id },
+        t, { post_type: t.post_type }
+      );
+      await query('UPDATE post_targets SET metrics = ?, metrics_synced_at = NOW(3) WHERE id = ?', [JSON.stringify(metrics), t.id]);
+    } catch (err) {
+      logger.warn({ err: err.message, targetId: t.id }, 'Metrics sync failed');
+    }
+  }
+}
+
+export async function runMaintenance() {
+  await refreshTokens();
+  await syncAccounts();
+  await syncPostMetrics();
+  await query('DELETE FROM oauth_states WHERE expires_at < NOW(3)');
+  await query('DELETE FROM sessions WHERE expires_at < NOW(3)');
+}

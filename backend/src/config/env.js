@@ -1,0 +1,71 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+const bool = (d) => z.string().optional().transform((v) => (v === undefined || v === '' ? d : ['1', 'true', 'yes'].includes(v.toLowerCase())));
+const int = (d) => z.string().optional().transform((v) => (v === undefined || v === '' ? d : parseInt(v, 10)));
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: int(4100),
+  APP_URL: z.string().default('http://localhost:3100'),
+  CORS_ORIGINS: z.string().default('http://localhost:3100'),
+  TRUST_PROXY: int(1),
+  LOG_LEVEL: z.string().default('info'),
+
+  DB_HOST: z.string(),
+  DB_PORT: int(3306),
+  DB_NAME: z.string(),
+  DB_USER: z.string(),
+  DB_PASSWORD: z.string(),
+  DB_SSL: bool(false),
+  DB_SSL_CA: z.string().optional(),
+  DB_POOL_SIZE: int(10),
+
+  REDIS_URL: z.string().optional(),
+  SCHEDULER_SWEEP_SECONDS: int(15),
+  PUBLISH_MAX_ATTEMPTS: int(4),
+
+  SESSION_COOKIE_NAME: z.string().default('pp_sid'),
+  SESSION_TTL_DAYS: int(30),
+  COOKIE_SECURE: bool(false),
+  COOKIE_DOMAIN: z.string().optional(),
+  APP_ENCRYPTION_KEY: z.string().min(32, 'APP_ENCRYPTION_KEY must be at least 32 chars'),
+
+  STORAGE_DIR: z.string().default('storage/uploads'),
+  PUBLIC_MEDIA_URL: z.string().default('http://localhost:4100/media'),
+  MAX_UPLOAD_MB: int(100),
+
+  INSTAGRAM_APP_ID: z.string().optional(),
+  INSTAGRAM_APP_SECRET: z.string().optional(),
+  INSTAGRAM_REDIRECT_URI: z.string().default('http://localhost:3100/api/accounts/instagram/callback'),
+  INSTAGRAM_API_VERSION: z.string().default('v23.0'),
+  INSTAGRAM_SIMULATOR: bool(false),
+
+  // Google (YouTube upload + Drive read) — one OAuth client for both
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_REDIRECT_URI: z.string().default('http://localhost:3100/api/accounts/youtube/callback'),
+  YOUTUBE_SIMULATOR: bool(false),
+  DRIVE_SCAN_MINUTES: int(10),
+
+  // Public base URL of this API, used to build ChatGPT connector links ({PUBLIC_API_URL}/mcp/<key>)
+  PUBLIC_API_URL: z.string().default('http://localhost:4100'),
+  MCP_MAX_DOWNLOAD_MB: int(50),
+});
+
+const parsed = schema.safeParse(process.env);
+if (!parsed.success) {
+  console.error('Invalid environment:', parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+
+export const env = parsed.data;
+export const isProd = env.NODE_ENV === 'production';
+
+if (isProd && (env.INSTAGRAM_SIMULATOR || env.YOUTUBE_SIMULATOR)) {
+  console.error('INSTAGRAM_SIMULATOR and YOUTUBE_SIMULATOR must be false in production.');
+  process.exit(1);
+}
+
+export const instagramConfigured = Boolean(env.INSTAGRAM_APP_ID && env.INSTAGRAM_APP_SECRET);
+export const googleConfigured = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);

@@ -1,0 +1,364 @@
+'use client';
+
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import {
+  Image as ImageIcon, Images, Film, CircleDashed, X, ArrowLeft, ArrowRight, Plus, FolderOpen, Send, CalendarClock, Save,
+  Sparkles, AlertTriangle, Clock, Globe, Lock, MessageSquare,
+} from 'lucide-react';
+import { api } from '@/lib/api';
+import { useSession, useAccounts } from '@/lib/session';
+import { IG_CAPTION_LIMIT, IG_MAX_HASHTAGS, countHashtags, igProblems } from '@/lib/instagram';
+import { zonedToUtc, inTz, addDays, fmt, WEEKDAY_NAMES } from '@/lib/time';
+import { cn } from '@/lib/utils';
+import { Button, Card, Input, Textarea, Field, Switch, Segmented, Skeleton, Tip, Badge, Avatar, Select } from '@/components/ui';
+import { PlatformIcon } from '@/components/brand';
+import { InstagramPreview } from '@/components/app/InstagramPreview';
+import { YouTubePreview } from '@/components/app/YouTubePreview';
+import { ytProblems, YT_TITLE_LIMIT } from '@/lib/youtube';
+import { MediaPicker, DropArea, useUpload } from '@/components/app/MediaUpload';
+import { useNow, MediaView } from '@/components/app/bits';
+import { countdown } from '@/lib/time';
+
+const TYPES = [
+  { value: 'feed', label: 'Post', icon: <ImageIcon /> },
+  { value: 'carousel', label: 'Carousel', icon: <Images /> },
+  { value: 'reel', label: 'Reel', icon: <Film /> },
+  { value: 'story', label: 'Story', icon: <CircleDashed /> },
+];
+const SOON = ['facebook', 'linkedin', 'threads', 'tiktok', 'x'];
+const DEFAULT_YT = { privacy: 'public', tags: [], categoryId: '22', madeForKids: false };
+
+function useBestTimes(tz) {
+  const { workspace } = useSession();
+  const { data } = useQuery({ queryKey: ['best-times', workspace.id], queryFn: () => api('/analytics/best-times') });
+  return useMemo(() => {
+    if (!data) return { source: null, chips: [] };
+    const today = inTz(new Date(), tz).dateStr;
+    const chips = [];
+    for (let k = 0; k < 8 && chips.length < 5; k += 1) {
+      const dateStr = addDays(today, k);
+      const wd = new Date(`${dateStr}T12:00:00Z`).getUTCDay();
+      for (const s of data.slots.filter((x) => x.weekday === wd)) {
+        const timeStr = `${String(s.hour).padStart(2, '0')}:00`;
+        if (zonedToUtc(dateStr, timeStr, tz).getTime() > Date.now() + 5 * 60_000) chips.push({ dateStr, timeStr, label: `${k === 0 ? 'Today' : k === 1 ? 'Tomorrow' : WEEKDAY_NAMES[wd]} ${fmt(zonedToUtc(dateStr, timeStr, tz), tz, { hour: 'numeric' })}` });
+      }
+    }
+    return { source: data.source, chips };
+  }, [data, tz]);
+}
+
+function Composer() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const editId = params.get('edit');
+  const qc = useQueryClient();
+  const { workspace } = useSession();
+  const tz = workspace.timezone;
+  const { data: accounts, isLoading: accountsLoading } = useAccounts();
+  const best = useBestTimes(tz);
+  const now = useNow();
+
+  const [accountIds, setAccountIds] = useState([]);
+  const [postType, setPostType] = useState('feed');
+  const [media, setMedia] = useState([]);
+  const [caption, setCaption] = useState('');
+  const [withComment, setWithComment] = useState(false);
+  const [firstComment, setFirstComment] = useState('');
+  const [when, setWhen] = useState('schedule');
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [previewAccount, setPreviewAccount] = useState(null);
+  const [serverProblems, setServerProblems] = useState([]);
+  const [title, setTitle] = useState('');
+  const [ytOptions, setYtOptions] = useState(DEFAULT_YT);
+  const [tagsText, setTagsText] = useState('');
+
+  const active = (accounts || []).filter((a) => a.status === 'active');
+  // A post goes to one network type: Instagram accounts together, or one YouTube channel.
+  const mode = active.find((a) => accountIds.includes(a.id))?.platform || 'instagram';
+  const youtube = mode === 'youtube';
+  const toggleAccount = (a) => setAccountIds((ids) => {
+    if (ids.includes(a.id)) return ids.filter((x) => x !== a.id);
+    const current = active.find((x) => ids.includes(x.id))?.platform;
+    if (a.platform === 'youtube' || (current && current !== a.platform)) {
+      setPostType(a.platform === 'youtube' ? 'video' : 'feed');
+      return [a.id];
+    }
+    return [...ids, a.id];
+  });
+
+  // Defaults: first active account, one hour from now (rounded), or ?date= from the calendar.
+  useEffect(() => {
+    if (editId || date) return;
+    const d = new Date(Date.now() + 60 * 60_000);
+    const p = inTz(d, tz);
+    setDate(params.get('date') || p.dateStr);
+    setTime(`${String(p.hour).padStart(2, '0')}:${p.timeStr.slice(3, 4) >= '3' ? '30' : '00'}`);
+  }, [editId, tz, params, date]);
+  useEffect(() => {
+    if (!editId && accounts && !accountIds.length && active.length) {
+      const first = active.find((a) => a.platform === 'instagram') || active[0];
+      setAccountIds([first.id]);
+      if (first.platform === 'youtube') setPostType('video');
+    }
+  }, [accounts]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const { data: existing, isLoading: loadingPost } = useQuery({ queryKey: ['post', workspace.id, editId], queryFn: () => api(`/posts/${editId}`), enabled: !!editId });
+  useEffect(() => {
+    const p = existing?.post;
+    if (!p) return;
+    setAccountIds(p.targets.map((t) => t.social_account_id));
+    setPostType(p.post_type);
+    setTitle(p.title || '');
+    setYtOptions({ ...DEFAULT_YT, ...(p.options || {}) });
+    setTagsText((p.options?.tags || []).join(', '));
+    setMedia(p.media);
+    setCaption(p.caption || '');
+    setFirstComment(p.first_comment || '');
+    setWithComment(!!p.first_comment);
+    setWhen(p.status === 'draft' ? 'draft' : 'schedule');
+    const at = p.scheduled_at && new Date(p.scheduled_at) > new Date() ? p.scheduled_at : new Date(Date.now() + 3600_000);
+    const z = inTz(at, tz);
+    setDate(z.dateStr); setTime(z.timeStr);
+  }, [existing, tz]);
+
+  const upload = useUpload((m) => setMedia((cur) => [...cur, ...m].slice(0, 10)));
+
+  const problems = youtube ? ytProblems({ title, caption, media }) : igProblems({ postType, caption, firstComment: withComment ? firstComment : '', media });
+  if (!accountIds.length) problems.unshift('Choose an account to post to.');
+  const scheduledAt = date && time ? zonedToUtc(date, time, tz) : null;
+  if (when === 'schedule' && scheduledAt && scheduledAt.getTime() < now - 30_000) problems.push('That time has already passed.');
+  const tags = countHashtags(caption) + (withComment ? countHashtags(firstComment) : 0);
+  const ytTags = tagsText.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean).slice(0, 30);
+
+  const save = useMutation({
+    mutationFn: (action) => api(editId ? `/posts/${editId}` : '/posts', {
+      method: editId ? 'PUT' : 'POST',
+      body: {
+        action, postType: youtube ? 'video' : postType, caption, accountIds, mediaIds: media.map((m) => m.id), timezone: tz,
+        firstComment: !youtube && withComment && firstComment.trim() ? firstComment : null,
+        title: youtube ? title : null, options: youtube ? { ...ytOptions, tags: ytTags } : null,
+        scheduledAt: action === 'publish_now' ? null : scheduledAt?.toISOString() ?? null,
+      },
+    }),
+    onSuccess: (d, action) => {
+      qc.invalidateQueries({ queryKey: ['posts'] });
+      qc.invalidateQueries({ queryKey: ['overview'] });
+      toast.success(action === 'draft' ? 'Draft saved' : action === 'publish_now' ? 'Publishing now…' : `Scheduled for ${fmt(d.post.scheduled_at, tz, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`);
+      router.push(`/app/posts?open=${d.post.id}`);
+    },
+    onError: (e) => { setServerProblems(e.details?.problems || []); toast.error(e.message); },
+  });
+
+  const move = (i, dir) => setMedia((m) => { const c = [...m]; [c[i], c[i + dir]] = [c[i + dir], c[i]]; return c; });
+  const previewAcc = active.find((a) => a.id === (previewAccount ?? accountIds[0])) || active[0];
+  const action = when === 'now' ? 'publish_now' : when;
+  const blocked = action !== 'draft' && problems.length > 0;
+
+  if (editId && loadingPost) return <Skeleton className="h-[600px]" />;
+  if (editId && existing && !['draft', 'scheduled', 'failed', 'partially_published', 'cancelled'].includes(existing.post.status)) {
+    return <p className="text-muted-foreground">This post is {existing.post.status} and can no longer be edited.</p>;
+  }
+
+  return (
+    <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{editId ? 'Edit post' : 'Create post'}</h1>
+          <p className="text-sm text-muted-foreground">Times are in {tz.replace('_', ' ')}.</p>
+        </div>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="space-y-5">
+          {/* Accounts */}
+          <Card className="p-5">
+            <h2 className="mb-3 text-sm font-semibold">Post to</h2>
+            {accountsLoading ? <Skeleton className="h-12" /> : (
+              <div className="flex flex-wrap gap-2">
+                {active.map((a) => {
+                  const on = accountIds.includes(a.id);
+                  return (
+                    <button key={a.id} type="button" onClick={() => toggleAccount(a)}
+                      className={cn('flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm transition', on ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'opacity-60 hover:opacity-100')}>
+                      <span className="relative"><Avatar src={a.avatar_url} name={a.username} className="size-7" /><PlatformIcon platform={a.platform} size="sm" className="absolute -bottom-1 -right-1 size-3.5 rounded-full ring-2 ring-card" /></span>
+                      {a.platform === 'instagram' ? '@' : ''}{a.username}{a.is_simulated ? <Badge tone="outline">demo</Badge> : null}
+                    </button>
+                  );
+                })}
+                {!active.length && <Link href="/app/accounts" className="flex items-center gap-2 rounded-full border border-dashed px-3 py-1.5 text-sm text-primary"><Plus className="size-4" />Connect an account</Link>}
+                {SOON.map((p) => (
+                  <Tip key={p} content="Coming soon">
+                    <span className="flex cursor-not-allowed items-center rounded-full border border-dashed p-1 opacity-40 grayscale"><PlatformIcon platform={p} size="sm" className="size-6 rounded-full" /></span>
+                  </Tip>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {/* Type + media */}
+          <Card className="space-y-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold">Content</h2>
+              {youtube ? <Badge tone="outline"><Film />YouTube video · one file</Badge> : <Segmented value={postType} onChange={setPostType} options={TYPES} />}
+            </div>
+            {media.length > 0 && (
+              <div className="flex flex-wrap gap-3">
+                {media.map((m, i) => (
+                  <div key={m.id} className="group relative size-28 overflow-hidden rounded-lg border bg-muted">
+                    <MediaView item={m} className="size-full" />
+                    <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 text-[11px] font-medium text-white">{i + 1}</span>
+                    <button type="button" onClick={() => setMedia((x) => x.filter((y) => y.id !== m.id))} className="absolute right-1 top-1 rounded-full bg-black/60 p-0.5 text-white opacity-0 transition group-hover:opacity-100" aria-label="Remove"><X className="size-3.5" /></button>
+                    {media.length > 1 && (
+                      <div className="absolute inset-x-1 bottom-1 flex justify-between opacity-0 transition group-hover:opacity-100">
+                        <button type="button" disabled={i === 0} onClick={() => move(i, -1)} className="rounded bg-black/60 p-0.5 text-white disabled:opacity-0" aria-label="Move left"><ArrowLeft className="size-3.5" /></button>
+                        <button type="button" disabled={i === media.length - 1} onClick={() => move(i, 1)} className="rounded bg-black/60 p-0.5 text-white disabled:opacity-0" aria-label="Move right"><ArrowRight className="size-3.5" /></button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+              <DropArea compact onFiles={(f) => upload.mutate(f)} uploading={upload.isPending} />
+              <Button variant="outline" className="h-auto py-4 sm:px-6" onClick={() => setPickerOpen(true)}><FolderOpen />From library</Button>
+            </div>
+          </Card>
+
+          {/* Caption */}
+          <Card className="space-y-4 p-5">
+            {youtube && (
+              <Field label="Title">
+                <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={YT_TITLE_LIMIT + 20} placeholder="What is the video about?" />
+                <p className={cn('text-xs text-muted-foreground', title.length > YT_TITLE_LIMIT && 'font-semibold text-destructive')}>{title.length} / {YT_TITLE_LIMIT}</p>
+              </Field>
+            )}
+            <Field label={youtube ? 'Description' : 'Caption'}>
+              <Textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={7} placeholder="Write a caption… use #hashtags and @mentions"
+                disabled={!youtube && postType === 'story'} className={!youtube && postType === 'story' ? 'opacity-60' : ''} />
+            </Field>
+            <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+              {youtube ? <span>{new TextEncoder().encode(caption).length} / 5000 bytes</span> : postType === 'story' ? <span>Instagram stories have no caption.</span> : (
+                <>
+                  <span className={cn(caption.length > IG_CAPTION_LIMIT && 'font-semibold text-destructive')}>{caption.length} / {IG_CAPTION_LIMIT} characters</span>
+                  <span className={cn(tags > IG_MAX_HASHTAGS && 'font-semibold text-destructive')}>{tags} / {IG_MAX_HASHTAGS} hashtags</span>
+                </>
+              )}
+            </div>
+            {youtube && (
+              <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+                <Field label="Visibility">
+                  <Select value={ytOptions.privacy} onChange={(e) => setYtOptions((o) => ({ ...o, privacy: e.target.value }))}>
+                    <option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option>
+                  </Select>
+                </Field>
+                <Field label="Tags" hint="Comma separated">
+                  <Input value={tagsText} onChange={(e) => setTagsText(e.target.value)} placeholder="digital marketing, agency, delhi" />
+                </Field>
+                <label className="flex items-center gap-2 text-sm sm:col-span-2"><Switch checked={ytOptions.madeForKids} onCheckedChange={(v) => setYtOptions((o) => ({ ...o, madeForKids: v }))} />Made for kids</label>
+                {ytOptions.privacy === 'public' && when === 'schedule' && <p className="text-xs text-muted-foreground sm:col-span-2">The video uploads about an hour early as private. YouTube makes it public at exactly the scheduled time.</p>}
+              </div>
+            )}
+            {!youtube && postType !== 'story' && (
+              <div className="rounded-lg border p-3">
+                <label className="flex items-center justify-between gap-3 text-sm">
+                  <span className="flex items-center gap-2 font-medium"><MessageSquare className="size-4 text-muted-foreground" />First comment</span>
+                  <Switch checked={withComment} onCheckedChange={setWithComment} />
+                </label>
+                {withComment && (
+                  <Textarea value={firstComment} onChange={(e) => setFirstComment(e.target.value)} rows={3} className="mt-3" placeholder="Posted as the first comment right after publishing. Many brands keep hashtags here." />
+                )}
+              </div>
+            )}
+          </Card>
+
+          {/* When */}
+          <Card className="space-y-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold">When</h2>
+              <Segmented value={when} onChange={setWhen} options={[
+                { value: 'schedule', label: 'Schedule', icon: <CalendarClock /> },
+                { value: 'now', label: 'Publish now', icon: <Send /> },
+                { value: 'draft', label: 'Draft', icon: <Save /> },
+              ]} />
+            </div>
+            {when !== 'now' && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                  <Field label="Date"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+                  <Field label="Time"><Input type="time" value={time} onChange={(e) => setTime(e.target.value)} step={60} /></Field>
+                  {when === 'schedule' && scheduledAt && (
+                    <div className="flex h-10 items-center gap-2 rounded-lg bg-primary/10 px-3 font-mono text-sm font-medium tabular-nums text-primary">
+                      <Clock className="size-4" />{countdown(scheduledAt.getTime() - now) ? `in ${countdown(scheduledAt.getTime() - now)}` : 'now'}
+                    </div>
+                  )}
+                </div>
+                {best.chips.length > 0 && (
+                  <div>
+                    <p className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Sparkles className="size-3.5 text-primary" />Best times {best.source === 'your-data' ? 'from your past posts' : 'for Instagram (industry average)'}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {best.chips.map((c) => (
+                        <button key={c.dateStr + c.timeStr} type="button" onClick={() => { setDate(c.dateStr); setTime(c.timeStr); }}
+                          className={cn('rounded-full border px-3 py-1 text-xs font-medium transition hover:border-primary hover:text-primary', date === c.dateStr && time === c.timeStr && 'border-primary bg-primary/5 text-primary')}>
+                          {c.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {when === 'draft' && <p className="text-xs text-muted-foreground">Drafts are never published. The date only places it on the calendar.</p>}
+              </>
+            )}
+          </Card>
+
+          {(problems.length > 0 || serverProblems.length > 0) && action !== 'draft' && (
+            <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
+              <p className="mb-1 flex items-center gap-2 font-medium"><AlertTriangle className="size-4 text-warning" />Fix before {when === 'now' ? 'publishing' : 'scheduling'}</p>
+              <ul className="list-disc space-y-0.5 pl-6 text-muted-foreground">{[...new Set([...problems, ...serverProblems])].map((p) => <li key={p}>{p}</li>)}</ul>
+            </div>
+          )}
+
+          <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur lg:mx-0 lg:rounded-xl lg:border">
+            <Button variant="ghost" onClick={() => router.back()}>Cancel</Button>
+            {action !== 'draft' && <Button variant="outline" onClick={() => save.mutate('draft')} loading={save.isPending && save.variables === 'draft'}><Save />Save draft</Button>}
+            <Button variant="brand" disabled={blocked} onClick={() => save.mutate(action)} loading={save.isPending && save.variables === action}>
+              {action === 'publish_now' ? <><Send />Publish now</> : action === 'draft' ? <><Save />Save draft</> : <><CalendarClock />Schedule</>}
+            </Button>
+          </div>
+        </div>
+
+        {/* Preview */}
+        <div className="xl:sticky xl:top-20 xl:self-start">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Preview</h2>
+            {accountIds.length > 1 && (
+              <select value={previewAcc?.id} onChange={(e) => setPreviewAccount(Number(e.target.value))} className="rounded-md border bg-card px-2 py-1 text-xs">
+                {active.filter((a) => accountIds.includes(a.id)).map((a) => <option key={a.id} value={a.id}>{a.username}</option>)}
+              </select>
+            )}
+          </div>
+          <div className="rounded-2xl bg-muted/50 p-6">
+            {youtube
+              ? <YouTubePreview account={previewAcc} media={media} title={title} caption={caption} options={{ ...ytOptions, tags: ytTags }} scheduledAt={when === 'schedule' ? scheduledAt : null} tz={tz} />
+              : <InstagramPreview account={previewAcc} postType={postType} media={media} caption={postType === 'story' ? '' : caption} firstComment={withComment ? firstComment : ''} />}
+          </div>
+          <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+            {previewAcc?.is_simulated ? <><Lock className="size-3" />Demo account: publishing is simulated</> : <><Globe className="size-3" />Publishes through the official {youtube ? 'YouTube' : 'Instagram'} API</>}
+          </p>
+        </div>
+      </div>
+
+      <MediaPicker open={pickerOpen} onOpenChange={setPickerOpen} selectedIds={media.map((m) => m.id)} max={10 - media.length}
+        onPick={(picked) => setMedia((m) => [...m, ...picked].slice(0, 10))} />
+    </div>
+  );
+}
+
+export default function Page() {
+  return <Suspense><Composer /></Suspense>;
+}

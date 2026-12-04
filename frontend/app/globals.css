@@ -1,0 +1,73 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 20% 99%;
+    --foreground: 240 15% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 15% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 15% 10%;
+    --primary: 262 83% 52%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 250 30% 96%;
+    --secondary-foreground: 250 30% 20%;
+    --muted: 240 10% 95.5%;
+    --muted-foreground: 240 5% 44%;
+    --accent: 262 70% 96%;
+    --accent-foreground: 262 60% 35%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 60% 36%;
+    --success-foreground: 0 0% 100%;
+    --warning: 35 92% 45%;
+    --warning-foreground: 0 0% 100%;
+    --border: 240 10% 90%;
+    --input: 240 10% 88%;
+    --ring: 262 83% 58%;
+    --radius: 0.75rem;
+    --font-sans: 'Inter Variable';
+    --font-display: 'Plus Jakarta Sans Variable';
+  }
+  .dark {
+    --background: 245 20% 7%;
+    --foreground: 240 10% 95%;
+    --card: 245 18% 10%;
+    --card-foreground: 240 10% 95%;
+    --popover: 245 18% 11%;
+    --popover-foreground: 240 10% 95%;
+    --primary: 262 85% 66%;
+    --primary-foreground: 245 30% 8%;
+    --secondary: 245 15% 16%;
+    --secondary-foreground: 240 10% 92%;
+    --muted: 245 14% 15%;
+    --muted-foreground: 240 6% 64%;
+    --accent: 262 30% 20%;
+    --accent-foreground: 262 80% 85%;
+    --destructive: 0 70% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 55% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 55%;
+    --warning-foreground: 0 0% 8%;
+    --border: 245 12% 20%;
+    --input: 245 12% 24%;
+    --ring: 262 85% 66%;
+  }
+  * { @apply border-border; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-background text-foreground antialiased; font-feature-settings: 'cv11', 'ss01'; }
+  h1, h2, h3 { @apply font-display tracking-tight; }
+}
+
+@layer utilities {
+  .text-gradient { @apply bg-brand-gradient bg-clip-text text-transparent; }
+  .scrollbar-thin { scrollbar-width: thin; }
+  .grid-bg {
+    background-image: linear-gradient(to right, hsl(var(--border) / .6) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / .6) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+}

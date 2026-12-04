@@ -1,0 +1,21 @@
+# Local MySQL 8 + Redis for development.  docker compose up -d
+# Host ports 3309/6380 so it can run next to an existing MySQL/Redis (e.g. the CRM).
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: postpilot
+      MYSQL_USER: postpilot
+      MYSQL_PASSWORD: postpilot
+      MYSQL_ROOT_PASSWORD: postpilot-root
+    ports: ["3309:3306"]
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ppostpilot-root"]
+      interval: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports: ["6380:6379"]
+volumes:
+  mysql-data:
