@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
-  Sparkles, Copy, Check, KeyRound, Trash2, HardDrive, FolderPlus, RefreshCw, CalendarClock, FileEdit, AlertTriangle,
+  Copy, Check, KeyRound, Trash2, FolderPlus, RefreshCw, CalendarClock, FileEdit, AlertTriangle,
   ChevronDown, ExternalLink, MessageSquareText,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -52,7 +52,7 @@ function ChatGptCard() {
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-4 border-b bg-gradient-to-r from-emerald-500/10 to-transparent p-5 sm:flex-row sm:items-center">
-        <span className="grid size-11 place-items-center rounded-xl bg-[#10a37f] text-white"><Sparkles className="size-5" /></span>
+        <PlatformIcon platform="chatgpt" size="lg" />
         <div className="flex-1">
           <div className="flex items-center gap-2"><h2 className="font-semibold">ChatGPT connector</h2><Badge tone="success">Live</Badge></div>
           <p className="text-sm text-muted-foreground">Write Instagram posts in ChatGPT and send them straight into PostPilot, with images, as drafts or scheduled.</p>
@@ -154,7 +154,7 @@ function SourceRow({ s, tz, isAdmin }) {
   return (
     <div className="rounded-xl border">
       <div className="flex flex-wrap items-center gap-3 p-4">
-        <span className="grid size-10 place-items-center rounded-lg bg-[#1fa463]/10 text-[#1fa463]"><HardDrive className="size-5" /></span>
+        <PlatformIcon platform="gdrive" className="size-10 rounded-lg [&_svg]:size-5" />
         <div className="min-w-0 flex-1">
           <a href={`https://drive.google.com/drive/folders/${s.folder_id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-medium hover:underline">{s.folder_name}<ExternalLink className="size-3 text-muted-foreground" /></a>
           <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -216,7 +216,7 @@ function DriveCard() {
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-4 border-b bg-gradient-to-r from-red-500/10 via-amber-400/5 to-transparent p-5 sm:flex-row sm:items-center">
-        <div className="flex -space-x-2"><span className="grid size-11 place-items-center rounded-xl bg-[#1fa463] text-white ring-2 ring-card"><HardDrive className="size-5" /></span><PlatformIcon platform="youtube" size="lg" className="ring-2 ring-card" /></div>
+        <div className="flex -space-x-2"><PlatformIcon platform="gdrive" size="lg" className="ring-2 ring-card" /><PlatformIcon platform="youtube" size="lg" className="ring-2 ring-card" /></div>
         <div className="flex-1">
           <div className="flex items-center gap-2"><h2 className="font-semibold">Google Drive → YouTube</h2><Badge tone="success">Live</Badge></div>
           <p className="text-sm text-muted-foreground">Drop videos in a Drive folder. PostPilot picks them up every {data?.scanMinutes ?? 10} minutes and schedules them on YouTube for the date in the file name.</p>

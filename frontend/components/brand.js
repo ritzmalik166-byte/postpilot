@@ -1,4 +1,8 @@
-import { Instagram, Facebook, Linkedin, Youtube, Twitter, AtSign, Music2, Pin, MapPin, Send } from 'lucide-react';
+import { AtSign, Send } from 'lucide-react';
+import {
+  FaInstagram, FaFacebookF, FaLinkedinIn, FaYoutube, FaXTwitter, FaThreads, FaTiktok, FaPinterestP, FaGoogle,
+} from 'react-icons/fa6';
+import { SiOpenai, SiGoogledrive } from 'react-icons/si';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
@@ -13,11 +17,15 @@ export function Logo({ className, href = '/' }) {
   );
 }
 
-const ICONS = { instagram: Instagram, facebook: Facebook, linkedin: Linkedin, youtube: Youtube, x: Twitter, threads: AtSign, tiktok: Music2, pinterest: Pin, gbp: MapPin };
+// Official brand marks (react-icons) on each brand's own colour
+const ICONS = {
+  instagram: FaInstagram, facebook: FaFacebookF, linkedin: FaLinkedinIn, youtube: FaYoutube, x: FaXTwitter, threads: FaThreads,
+  tiktok: FaTiktok, pinterest: FaPinterestP, gbp: FaGoogle, chatgpt: SiOpenai, gdrive: SiGoogledrive,
+};
 const COLORS = {
   instagram: 'bg-ig-gradient text-white', facebook: 'bg-[#1877F2] text-white', linkedin: 'bg-[#0A66C2] text-white',
   youtube: 'bg-[#FF0000] text-white', x: 'bg-black text-white', threads: 'bg-black text-white', tiktok: 'bg-black text-white',
-  pinterest: 'bg-[#E60023] text-white', gbp: 'bg-[#4285F4] text-white',
+  pinterest: 'bg-[#E60023] text-white', gbp: 'bg-[#4285F4] text-white', chatgpt: 'bg-black text-white', gdrive: 'bg-[#1FA463] text-white',
 };
 
 export function PlatformIcon({ platform, className, size = 'md' }) {
