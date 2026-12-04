@@ -23,12 +23,41 @@ export class ApiError extends Error {
   }
 }
 
-/** Call the API through the same-origin /api proxy. Pass `form` (FormData) for uploads. */
-export async function api(path, { method = 'GET', body, form, raw = false } = {}) {
+// Uploads skip the Next.js /api proxy: it buffers the body (so progress jumps to 100% at once) and times out
+// after 30s. In development this is the API origin; in production leave it empty and route /api/media to the
+// API in Nginx, so uploads stay same-origin.
+const UPLOAD_ORIGIN = (process.env.NEXT_PUBLIC_UPLOAD_ORIGIN || '').replace(/\/$/, '');
+
+/**
+ * Upload FormData with XMLHttpRequest, because fetch cannot report upload progress.
+ * onProgress receives { loaded, total } as bytes are sent.
+ */
+function uploadWithProgress(path, { method, headers, form, onProgress }) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, `${UPLOAD_ORIGIN}/api${path}`);
+    xhr.withCredentials = true;
+    Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress({ loaded: e.loaded, total: e.total }); };
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new ApiError(data.error || `Request failed (${xhr.status})`, xhr.status, data.details));
+    };
+    xhr.onerror = () => reject(new ApiError('Upload failed. Check your connection and try again.', 0));
+    xhr.onabort = () => reject(new ApiError('Upload was cancelled.', 0));
+    xhr.send(form);
+  });
+}
+
+/** Call the API through the same-origin /api proxy. Pass `form` (FormData) for uploads, plus `onUploadProgress` to track them. */
+export async function api(path, { method = 'GET', body, form, raw = false, onUploadProgress } = {}) {
   const headers = {};
   const ws = getWorkspaceId();
   if (ws) headers['x-workspace-id'] = String(ws);
   if (body !== undefined) headers['content-type'] = 'application/json';
+  if (form && onUploadProgress) return uploadWithProgress(path, { method, headers, form, onProgress: onUploadProgress });
 
   const res = await fetch(`/api${path}`, {
     method,

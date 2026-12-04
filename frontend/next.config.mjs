@@ -7,6 +7,8 @@ const nextConfig = {
   poweredByHeader: false,
   outputFileTracingRoot: fileURLToPath(new URL('.', import.meta.url)),
   images: { unoptimized: true },
+  // The /api proxy otherwise gives up after 30s
+  experimental: { proxyTimeout: 10 * 60 * 1000 },
   // The browser only talks to this origin; /api is proxied so the session cookie is first-party.
   async rewrites() {
     return [

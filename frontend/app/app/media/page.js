@@ -30,7 +30,7 @@ export default function MediaPage() {
     <div>
       <PageHeader title="Media library" description="Images are converted to Instagram-ready JPEG (max 1440px wide) on upload."
         actions={<Segmented value={kind} onChange={setKind} options={[{ value: 'all', label: 'All' }, { value: 'image', label: 'Images' }, { value: 'video', label: 'Videos' }]} />} />
-      <DropArea onFiles={(f) => upload.mutate(f)} uploading={upload.isPending} className="mb-6" />
+      <DropArea onFiles={(f) => upload.mutate(f)} uploading={upload.isPending} progress={upload.progress} className="mb-6" />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {isLoading && Array.from({ length: 10 }).map((_, i) => <Skeleton key={i} className="aspect-square" />)}
         {items.map((m) => (

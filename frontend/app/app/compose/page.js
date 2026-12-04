@@ -225,7 +225,7 @@ function Composer() {
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-              <DropArea compact onFiles={(f) => upload.mutate(f)} uploading={upload.isPending} />
+              <DropArea compact onFiles={(f) => upload.mutate(f)} uploading={upload.isPending} progress={upload.progress} />
               <Button variant="outline" className="h-auto py-4 sm:px-6" onClick={() => setPickerOpen(true)}><FolderOpen />From library</Button>
             </div>
           </Card>

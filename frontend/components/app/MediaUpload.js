@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { UploadCloud, Check, Film } from 'lucide-react';
@@ -11,14 +11,38 @@ import { Button, Dialog, DialogContent, Skeleton, Segmented } from '@/components
 import { cn } from '@/lib/utils';
 import { MediaView } from './bits';
 
+const fmtBytes = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+const fmtSecs = (s) => (s >= 60 ? `${Math.floor(s / 60)}m ${String(Math.round(s % 60)).padStart(2, '0')}s` : `${Math.max(0, Math.round(s))}s`);
+
+/** Upload mutation plus live progress: { files, name, loaded, total, pct, speed (bytes/s), eta (s), started, sentAt }. */
 export function useUpload(onDone) {
   const qc = useQueryClient();
   const { workspace } = useSession();
-  return useMutation({
+  const [progress, setProgress] = useState(null);
+  const mutation = useMutation({
     mutationFn: (files) => {
       const form = new FormData();
       files.forEach((f) => form.append('files', f));
-      return api('/media', { method: 'POST', form });
+      const total = files.reduce((n, f) => n + f.size, 0);
+      const started = Date.now();
+      const samples = [{ t: started, loaded: 0 }]; // last few seconds, so speed follows the connection as it changes
+      const base = { files: files.length, name: files[0]?.name, loaded: 0, total, pct: 0, speed: 0, eta: null, started, sentAt: null };
+      setProgress(base);
+      return api('/media', {
+        method: 'POST', form,
+        onUploadProgress: ({ loaded, total: t }) => {
+          const now = Date.now();
+          samples.push({ t: now, loaded });
+          while (samples.length > 2 && now - samples[0].t > 4000) samples.shift();
+          const dt = (now - samples[0].t) / 1000;
+          const speed = dt > 0.3 ? (loaded - samples[0].loaded) / dt : 0;
+          const done = loaded >= t;
+          setProgress({
+            ...base, loaded, total: t, pct: Math.min(100, Math.floor((loaded / t) * 100)), speed,
+            eta: speed > 0 && !done ? (t - loaded) / speed : null, sentAt: done ? now : null,
+          });
+        },
+      });
     },
     onSuccess: (d) => {
       qc.invalidateQueries({ queryKey: ['media', workspace.id] });
@@ -26,10 +50,40 @@ export function useUpload(onDone) {
       onDone?.(d.media);
     },
     onError: (e) => toast.error(e.message),
+    onSettled: () => setProgress(null),
   });
+  return { ...mutation, progress };
 }
 
-export function DropArea({ onFiles, uploading, compact, className }) {
+function UploadProgress({ progress: p }) {
+  const processing = p.sentAt != null;
+  // Tick every second so elapsed time keeps moving even when no progress event arrives
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const elapsed = (now - p.started) / 1000;
+  return (
+    <div className="w-full max-w-sm space-y-2" role="status" aria-live="polite">
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="truncate font-medium">
+          {processing ? 'Processing…' : `Uploading ${p.files > 1 ? `${p.files} files` : p.name}`}
+        </span>
+        <span className="shrink-0 font-semibold tabular-nums">{p.pct}%</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.pct}>
+        <div className={cn('h-full rounded-full bg-brand-gradient transition-[width] duration-200 ease-out', processing && 'animate-pulse')} style={{ width: `${p.pct}%` }} />
+      </div>
+      <p className="text-xs tabular-nums text-muted-foreground">
+        {processing
+          ? `${fmtBytes(p.total)} sent · saving and optimising for Instagram · ${fmtSecs(elapsed)}`
+          : p.loaded === 0
+            ? `Starting upload of ${fmtBytes(p.total)} · ${fmtSecs(elapsed)}`
+            : `${fmtBytes(p.loaded)} of ${fmtBytes(p.total)}${p.speed ? ` · ${fmtBytes(p.speed)}/s` : ''}${p.eta != null ? ` · about ${fmtSecs(p.eta)} left` : ''} · ${fmtSecs(elapsed)} elapsed`}
+      </p>
+    </div>
+  );
+}
+
+export function DropArea({ onFiles, uploading, progress, compact, className }) {
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop: (files) => files.length && onFiles(files),
     accept: { 'image/*': ['.jpg', '.jpeg', '.png', '.webp', '.heic'], 'video/mp4': ['.mp4'], 'video/quicktime': ['.mov'] },
@@ -45,8 +99,10 @@ export function DropArea({ onFiles, uploading, compact, className }) {
     )}>
       <input {...getInputProps()} />
       <div className="rounded-full bg-accent p-2.5 text-accent-foreground"><UploadCloud className={cn('size-5', uploading && 'animate-bounce')} /></div>
-      <p className="text-sm font-medium">{uploading ? 'Uploading…' : isDragActive ? 'Drop to upload' : 'Drag files here or click to browse'}</p>
-      {!compact && <p className="text-xs text-muted-foreground">JPG, PNG, WEBP, HEIC images (converted to Instagram-ready JPEG) and MP4/MOV videos</p>}
+      {uploading && progress
+        ? <UploadProgress progress={progress} />
+        : <p className="text-sm font-medium">{uploading ? 'Uploading…' : isDragActive ? 'Drop to upload' : 'Drag files here or click to browse'}</p>}
+      {!compact && !uploading && <p className="text-xs text-muted-foreground">JPG, PNG, WEBP, HEIC images (converted to Instagram-ready JPEG) and MP4/MOV videos</p>}
     </div>
   );
 }
@@ -73,7 +129,7 @@ export function MediaPicker({ open, onOpenChange, selectedIds = [], onPick, max 
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setPicked([]); }}>
       <DialogContent title="Media library" description="Pick files in the order they should appear." className="max-w-3xl">
         <div className="space-y-4">
-          <DropArea compact onFiles={(f) => upload.mutate(f)} uploading={upload.isPending} />
+          <DropArea compact onFiles={(f) => upload.mutate(f)} uploading={upload.isPending} progress={upload.progress} />
           <Segmented value={kind} onChange={setKind} options={[{ value: 'all', label: 'All' }, { value: 'image', label: 'Images' }, { value: 'video', label: 'Videos' }]} />
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {isLoading && Array.from({ length: 10 }).map((_, i) => <Skeleton key={i} className="aspect-square" />)}
