@@ -15,19 +15,19 @@ import { cn } from '@/lib/utils';
 // ---- Button ------------------------------------------------------------------
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90',
-        brand: 'bg-brand-gradient text-white shadow-md shadow-fuchsia-500/20 hover:brightness-110',
-        outline: 'border bg-card hover:bg-muted',
+        default: 'bg-primary text-primary-foreground shadow-sm shadow-primary/25 hover:bg-primary/90',
+        brand: 'bg-primary text-primary-foreground shadow-sm shadow-primary/30 hover:bg-primary/90',
+        outline: 'border bg-card text-foreground shadow-card hover:bg-muted/70 hover:border-input',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-muted',
+        ghost: 'text-muted-foreground hover:bg-muted hover:text-foreground',
         destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
         link: 'text-primary underline-offset-4 hover:underline',
       },
-      size: { default: 'h-10 px-4', sm: 'h-8 px-3 text-xs', lg: 'h-12 px-6 text-base', icon: 'h-9 w-9' },
+      size: { default: 'h-9 px-3.5', sm: 'h-8 px-2.5 text-xs', lg: 'h-11 px-5 text-[15px]', icon: 'h-9 w-9' },
     },
     defaultVariants: { variant: 'default', size: 'default' },
   }
@@ -45,9 +45,9 @@ Button.displayName = 'Button';
 
 // ---- Form fields -------------------------------------------------------------
 
-const field = 'flex w-full rounded-lg border border-input bg-card px-3 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
+const field = 'flex w-full rounded-lg border border-input bg-card px-3 text-sm shadow-card transition-colors placeholder:text-muted-foreground/80 hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 disabled:opacity-50';
 
-export const Input = forwardRef(({ className, ...props }, ref) => <input ref={ref} className={cn(field, 'h-10', className)} {...props} />);
+export const Input = forwardRef(({ className, ...props }, ref) => <input ref={ref} className={cn(field, 'h-9', className)} {...props} />);
 Input.displayName = 'Input';
 
 export const Textarea = forwardRef(({ className, ...props }, ref) => <textarea ref={ref} className={cn(field, 'min-h-[90px] py-2.5 leading-relaxed', className)} {...props} />);
@@ -60,7 +60,7 @@ export const Select = forwardRef(({ className, children, ...props }, ref) => (
 ));
 Select.displayName = 'Select';
 
-export const Label = ({ className, ...props }) => <label className={cn('text-sm font-medium leading-none', className)} {...props} />;
+export const Label = ({ className, ...props }) => <label className={cn('text-[13px] font-semibold leading-none text-foreground/90', className)} {...props} />;
 
 export function Field({ label, hint, error, children, className }) {
   return (
@@ -74,9 +74,9 @@ export function Field({ label, hint, error, children, className }) {
 
 // ---- Card --------------------------------------------------------------------
 
-export const Card = ({ className, ...props }) => <div className={cn('rounded-xl border bg-card text-card-foreground shadow-sm', className)} {...props} />;
-export const CardHeader = ({ className, ...props }) => <div className={cn('flex flex-col gap-1 p-5 pb-3', className)} {...props} />;
-export const CardTitle = ({ className, ...props }) => <h3 className={cn('font-semibold leading-tight', className)} {...props} />;
+export const Card = ({ className, ...props }) => <div className={cn('rounded-xl border bg-card text-card-foreground shadow-card', className)} {...props} />;
+export const CardHeader = ({ className, ...props }) => <div className={cn('flex flex-col gap-1 px-5 pb-3 pt-4', className)} {...props} />;
+export const CardTitle = ({ className, ...props }) => <h3 className={cn('text-[15px] font-bold leading-tight', className)} {...props} />;
 export const CardDescription = ({ className, ...props }) => <p className={cn('text-sm text-muted-foreground', className)} {...props} />;
 export const CardContent = ({ className, ...props }) => <div className={cn('p-5 pt-0', className)} {...props} />;
 
@@ -84,14 +84,14 @@ export const CardContent = ({ className, ...props }) => <div className={cn('p-5 
 
 const TONES = {
   muted: 'bg-muted text-muted-foreground',
-  primary: 'bg-primary/10 text-primary',
-  success: 'bg-success/10 text-success',
-  warning: 'bg-warning/15 text-warning',
-  destructive: 'bg-destructive/10 text-destructive',
-  outline: 'border text-muted-foreground',
+  primary: 'bg-primary/10 text-primary ring-1 ring-inset ring-primary/15',
+  success: 'bg-success/10 text-success ring-1 ring-inset ring-success/15',
+  warning: 'bg-warning/10 text-warning ring-1 ring-inset ring-warning/20',
+  destructive: 'bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/15',
+  outline: 'bg-card text-muted-foreground ring-1 ring-inset ring-border',
 };
 export const Badge = ({ tone = 'muted', className, ...props }) => (
-  <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium [&_svg]:size-3', TONES[tone], className)} {...props} />
+  <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold [&_svg]:size-3', TONES[tone], className)} {...props} />
 );
 
 export const Skeleton = ({ className }) => <div className={cn('animate-pulse rounded-lg bg-muted', className)} />;
@@ -107,20 +107,20 @@ export const Switch = ({ className, ...props }) => (
 // ---- Tabs --------------------------------------------------------------------
 
 export const Tabs = TabsPrimitive.Root;
-export const TabsList = ({ className, ...props }) => <TabsPrimitive.List className={cn('inline-flex h-10 items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground', className)} {...props} />;
+export const TabsList = ({ className, ...props }) => <TabsPrimitive.List className={cn('flex h-10 w-full items-end gap-5 overflow-x-auto overflow-y-hidden border-b text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className)} {...props} />;
 export const TabsTrigger = ({ className, ...props }) => (
-  <TabsPrimitive.Trigger className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-all data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm [&_svg]:size-4', className)} {...props} />
+  <TabsPrimitive.Trigger className={cn('-mb-px inline-flex h-10 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-0.5 text-sm font-semibold transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary [&_svg]:size-4', className)} {...props} />
 );
 export const TabsContent = ({ className, ...props }) => <TabsPrimitive.Content className={cn('mt-4 focus-visible:outline-none', className)} {...props} />;
 
 /** Segmented control for a small set of options. */
 export function Segmented({ value, onChange, options, className }) {
   return (
-    <div className={cn('inline-flex rounded-lg bg-muted p-1', className)}>
+    <div className={cn('inline-flex rounded-lg border bg-card p-0.5 shadow-card', className)}>
       {options.map((o) => (
         <button key={o.value} type="button" onClick={() => onChange(o.value)}
-          className={cn('inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all [&_svg]:size-4',
-            value === o.value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+          className={cn('inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition-all [&_svg]:size-4',
+            value === o.value ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
           {o.icon}{o.label}
         </button>
       ))}
@@ -209,13 +209,13 @@ export function Avatar({ src, name = '?', className }) {
   const initials = name.replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toUpperCase() || '?';
   return src
     ? <img src={src} alt={name} className={cn('size-8 shrink-0 rounded-full object-cover', className)} />
-    : <span className={cn('inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-gradient text-xs font-semibold text-white', className)}>{initials}</span>;
+    : <span className={cn('inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-fuchsia-400 text-xs font-semibold text-white', className)}>{initials}</span>;
 }
 
 export function EmptyState({ icon: Icon, title, description, action, className }) {
   return (
-    <div className={cn('flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-14 text-center', className)}>
-      {Icon && <div className="mb-4 rounded-2xl bg-accent p-3 text-accent-foreground"><Icon className="size-6" /></div>}
+    <div className={cn('flex flex-col items-center justify-center rounded-xl border border-dashed bg-card/60 px-6 py-14 text-center', className)}>
+      {Icon && <div className="mb-4 rounded-full bg-accent p-3.5 text-primary ring-8 ring-accent/40"><Icon className="size-6" /></div>}
       <h3 className="font-semibold">{title}</h3>
       {description && <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
@@ -223,14 +223,37 @@ export function EmptyState({ icon: Icon, title, description, action, className }
   );
 }
 
-export function PageHeader({ title, description, actions }) {
+export function PageHeader({ title, description, actions, eyebrow }) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+      <div className="min-w-0">
+        {eyebrow && <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-primary">{eyebrow}</div>}
+        <h1 className="text-[22px] font-extrabold leading-tight">{title}</h1>
+        {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+/** KPI tile: label, big number, coloured icon chip, optional delta / footnote. */
+export function Kpi({ icon: Icon, label, value, hint, color = 'blue', className, loading }) {
+  const chip = {
+    blue: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+    green: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+    amber: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+    red: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
+    sky: 'bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400',
+    slate: 'bg-slate-500/10 text-slate-600 dark:text-slate-300',
+  }[color];
+  return (
+    <div className={cn('rounded-xl border bg-card p-4 shadow-card', className)}>
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-[13px] font-medium text-muted-foreground">{label}</span>
+        {Icon && <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg [&_svg]:size-4', chip)}><Icon /></span>}
+      </div>
+      {loading ? <Skeleton className="mt-2 h-8 w-20" /> : <div className="tabular mt-1 font-display text-[28px] font-extrabold leading-none">{value}</div>}
+      {hint && <div className="mt-2 text-xs text-muted-foreground">{hint}</div>}
     </div>
   );
 }

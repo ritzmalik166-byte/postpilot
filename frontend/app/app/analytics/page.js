@@ -71,7 +71,7 @@ export default function AnalyticsPage() {
     <div className="space-y-6">
       <PageHeader title="Analytics" description="Performance of posts published through PostPilot. Updated every 6 hours."
         actions={<>
-          {accounts?.length > 1 && <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-48">{accounts.map((a) => <option key={a.id} value={a.id}>{a.platform === 'instagram' ? '@' : ''}{a.username} · {a.platform === 'youtube' ? 'YouTube' : 'Instagram'}</option>)}</Select>}
+          {accounts?.length > 1 && <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-64">{accounts.map((a) => <option key={a.id} value={a.id}>{a.platform === 'instagram' ? '@' : ''}{a.username} · {a.platform === 'youtube' ? 'YouTube' : 'Instagram'}</option>)}</Select>}
           <Segmented value={days} onChange={setDays} options={[{ value: '7', label: '7d' }, { value: '30', label: '30d' }, { value: '90', label: '90d' }]} />
         </>} />
 

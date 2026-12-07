@@ -6,7 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard, PenSquare, CalendarDays, ListChecks, LayoutGrid, Images, BarChart3, Link2, ScrollText, Settings,
-  Bell, Moon, Sun, LogOut, ChevronsUpDown, Plus, Check, Menu, X, Loader2, Plug,
+  Bell, Moon, Sun, LogOut, ChevronsUpDown, Plus, Check, Menu, X, Loader2, Plug, ShieldCheck, Ban, Search,
+  PanelLeftClose, PanelLeftOpen, ChevronRight, CalendarClock, UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, getWorkspaceId, setWorkspaceId } from '@/lib/api';
@@ -16,22 +17,27 @@ import { cn } from '@/lib/utils';
 import { Logo, PlatformIcon } from '@/components/brand';
 import {
   Avatar, Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
-  Popover, PopoverTrigger, PopoverContent,
+  Popover, PopoverTrigger, PopoverContent, Input, Tip,
 } from '@/components/ui';
 
 const NAV = [
+  { section: 'Overview' },
   { href: '/app', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/app/calendar', label: 'Calendar', icon: CalendarDays },
+  { section: 'Plan & publish' },
+  { href: '/app/calendar', label: 'Planner', icon: CalendarDays },
   { href: '/app/posts', label: 'Posts', icon: ListChecks },
-  { href: '/app/grid', label: 'Grid planner', icon: LayoutGrid },
+  { href: '/app/grid', label: 'Grid preview', icon: LayoutGrid },
   { href: '/app/media', label: 'Media library', icon: Images },
+  { section: 'Analyze' },
   { href: '/app/analytics', label: 'Analytics', icon: BarChart3 },
-  { section: 'Workspace' },
-  { href: '/app/accounts', label: 'Accounts', icon: Link2 },
+  { section: 'Brand' },
+  { href: '/app/accounts', label: 'Connections', icon: Link2 },
   { href: '/app/integrations', label: 'Integrations', icon: Plug },
-  { href: '/app/logs', label: 'Activity logs', icon: ScrollText },
+  { href: '/app/logs', label: 'Activity log', icon: ScrollText },
   { href: '/app/settings', label: 'Settings', icon: Settings },
 ];
+const EXTRA_TITLES = { '/app/compose': 'Create post', '/app/profile': 'My profile' };
+const isActive = (href, pathname) => (href === '/app' ? pathname === '/app' : pathname.startsWith(href));
 
 function ThemeToggle() {
   const [dark, setDark] = useState(false);
@@ -42,7 +48,7 @@ function ThemeToggle() {
     try { localStorage.setItem('pp_theme', next ? 'dark' : 'light'); } catch { /* ignore */ }
     setDark(next);
   };
-  return <Button variant="ghost" size="icon" onClick={toggle} aria-label="Toggle theme">{dark ? <Sun /> : <Moon />}</Button>;
+  return <Tip content={dark ? 'Light mode' : 'Dark mode'} side="bottom"><Button variant="ghost" size="icon" onClick={toggle} aria-label="Toggle theme">{dark ? <Sun /> : <Moon />}</Button></Tip>;
 }
 
 function Notifications({ workspaceId }) {
@@ -55,62 +61,157 @@ function Notifications({ workspaceId }) {
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
           <Bell />
-          {data?.unread > 0 && <span className="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white">{data.unread}</span>}
+          {data?.unread > 0 && <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white ring-2 ring-card">{data.unread}</span>}
         </Button>
       </PopoverTrigger>
-      <PopoverContent>
-        <div className="border-b px-4 py-3 text-sm font-semibold">Notifications</div>
-        <div className="max-h-96 overflow-y-auto scrollbar-thin">
+      <PopoverContent className="w-96">
+        <div className="flex items-center justify-between border-b px-4 py-3">
+          <span className="text-sm font-bold">Notifications</span>
+          {data?.unread > 0 && <span className="text-xs font-medium text-primary">{data.unread} new</span>}
+        </div>
+        <div className="max-h-[420px] overflow-y-auto scrollbar-thin">
           {data?.notifications?.length ? data.notifications.map((n) => (
-            <Link key={n.id} href={n.link || '#'} className={cn('flex gap-3 border-b px-4 py-3 text-sm last:border-0 hover:bg-muted/60', !n.read_at && 'bg-accent/40')}>
+            <Link key={n.id} href={n.link || '#'} className={cn('flex gap-3 border-b px-4 py-3 text-sm last:border-0 hover:bg-muted/60', !n.read_at && 'bg-accent/50')}>
               <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', tone[n.level])} />
               <span className="min-w-0">
-                <span className="block font-medium">{n.title}</span>
+                <span className="block font-semibold">{n.title}</span>
                 {n.body && <span className="block truncate text-xs text-muted-foreground">{n.body}</span>}
                 <span className="text-[11px] text-muted-foreground">{relative(n.created_at)}</span>
               </span>
             </Link>
-          )) : <p className="px-4 py-8 text-center text-sm text-muted-foreground">You&apos;re all caught up.</p>}
+          )) : (
+            <div className="px-4 py-10 text-center">
+              <Bell className="mx-auto mb-2 size-5 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">You&apos;re all caught up.</p>
+            </div>
+          )}
         </div>
       </PopoverContent>
     </Popover>
   );
 }
 
-function WorkspaceSwitcher({ workspaces, workspace, onSwitch }) {
+/** Brand selector: the current brand with its connected networks, and a searchable list of every brand. */
+function BrandSwitcher({ workspaces, workspace, onSwitch, collapsed }) {
   const qc = useQueryClient();
+  const [q, setQ] = useState('');
+  const { data } = useQuery({ queryKey: ['accounts', workspace.id], queryFn: () => api('/accounts') });
+  const platforms = [...new Set((data?.accounts || []).map((a) => a.platform))];
   const create = useMutation({
     mutationFn: (name) => api('/workspaces', { method: 'POST', body: { name, timezone: workspace.timezone } }),
-    onSuccess: (d) => { qc.setQueryData(['me'], (old) => ({ ...old, workspaces: d.workspaces })); onSwitch(d.id); toast.success('Workspace created'); },
+    onSuccess: (d) => { qc.setQueryData(['me'], (old) => ({ ...old, workspaces: d.workspaces })); onSwitch(d.id); toast.success('Brand created'); },
     onError: (e) => toast.error(e.message),
   });
+  const list = workspaces.filter((w) => w.name.toLowerCase().includes(q.toLowerCase()));
+
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(o) => !o && setQ('')}>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="flex w-full items-center gap-2.5 rounded-xl border bg-card p-2 text-left shadow-sm transition hover:bg-muted">
-          <Avatar name={workspace.name} className="size-8 rounded-lg" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold">{workspace.name}</span>
-            <span className="block text-[11px] capitalize text-muted-foreground">{workspace.plan} plan · {workspace.role}</span>
-          </span>
-          <ChevronsUpDown className="size-4 text-muted-foreground" />
-        </button>
+        {collapsed ? (
+          <button type="button" className="mx-auto rounded-xl ring-offset-2 ring-offset-sidebar focus-visible:ring-2 focus-visible:ring-ring" aria-label="Switch brand">
+            <Avatar name={workspace.name} className="size-10 rounded-xl" />
+          </button>
+        ) : (
+          <button type="button" className="group w-full rounded-xl border bg-card p-2.5 text-left shadow-card transition hover:border-primary/40">
+            <span className="flex items-center gap-2.5">
+              <Avatar name={workspace.name} className="size-9 rounded-lg" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold">{workspace.name}</span>
+                <span className="block text-[11px] text-muted-foreground"><span className="capitalize">{workspace.plan}</span> plan · <span className="capitalize">{workspace.role}</span></span>
+              </span>
+              <ChevronsUpDown className="size-4 text-muted-foreground group-hover:text-foreground" />
+            </span>
+            <span className="mt-2.5 flex items-center gap-1 border-t pt-2.5">
+              {platforms.length ? platforms.map((p) => <PlatformIcon key={p} platform={p} size="sm" className="size-5 rounded-md [&_svg]:size-3" />)
+                : <span className="text-[11px] text-muted-foreground">No networks connected</span>}
+              <span className="ml-auto text-[11px] font-medium text-muted-foreground">{data?.accounts?.length ?? '–'} profiles</span>
+            </span>
+          </button>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64">
-        <DropdownMenuLabel>Brands / clients</DropdownMenuLabel>
-        {workspaces.map((w) => (
-          <DropdownMenuItem key={w.id} onSelect={() => onSwitch(w.id)}>
-            <Avatar name={w.name} className="size-6 rounded-md text-[10px]" />
-            <span className="flex-1 truncate">{w.name}</span>
-            {w.id === workspace.id && <Check className="!text-primary" />}
+      <DropdownMenuContent align="start" className="w-72 p-0">
+        <div className="border-b p-2">
+          <div className="relative"><Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="Search brands" className="h-8 pl-8" autoFocus />
+          </div>
+        </div>
+        <DropdownMenuLabel className="pt-2">Brands ({workspaces.length})</DropdownMenuLabel>
+        <div className="max-h-72 overflow-y-auto px-1 pb-1 scrollbar-thin">
+          {list.map((w) => (
+            <DropdownMenuItem key={w.id} onSelect={() => onSwitch(w.id)} className={cn(w.id === workspace.id && 'bg-accent')}>
+              <Avatar name={w.name} className="size-7 rounded-md text-[10px]" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-foreground">{w.name}</span>
+                <span className="block text-[11px] text-muted-foreground">{w.accounts_count} profile{w.accounts_count === 1 ? '' : 's'}{w.suspended_at ? ' · suspended' : ''}</span>
+              </span>
+              {w.id === workspace.id && <Check className="!text-primary" />}
+            </DropdownMenuItem>
+          ))}
+          {!list.length && <p className="px-3 py-4 text-center text-sm text-muted-foreground">No brand matches.</p>}
+        </div>
+        <div className="border-t p-1">
+          <DropdownMenuItem onSelect={() => { const n = window.prompt('Name of the new brand or client'); if (n?.trim()) create.mutate(n.trim()); }} className="font-semibold text-primary">
+            <Plus className="!text-primary" />Add a brand
           </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => { const n = window.prompt('Name of the new brand or client'); if (n?.trim()) create.mutate(n.trim()); }}>
-          <Plus />New workspace
-        </DropdownMenuItem>
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function Sidebar({ ctx, workspace, pathname, collapsed, setCollapsed, mobile }) {
+  return (
+    <div className="flex h-full flex-col bg-sidebar">
+      <div className={cn('flex h-16 shrink-0 items-center border-b px-4', collapsed ? 'justify-center' : 'justify-between')}>
+        <Logo href="/app" collapsed={collapsed} />
+        {!collapsed && !mobile && (
+          <Tip content="Collapse menu" side="right"><Button variant="ghost" size="icon" className="size-8" onClick={() => setCollapsed(true)} aria-label="Collapse menu"><PanelLeftClose /></Button></Tip>
+        )}
+      </div>
+
+      <div className={cn('space-y-3 p-3', collapsed && 'px-2')}>
+        <BrandSwitcher workspaces={ctx.workspaces} workspace={workspace} onSwitch={ctx.switchWorkspace} collapsed={collapsed} />
+        {collapsed ? (
+          <Tip content="Create post" side="right"><Button asChild variant="brand" size="icon" className="mx-auto flex size-10"><Link href="/app/compose" aria-label="Create post"><PenSquare /></Link></Button></Tip>
+        ) : (
+          <Button asChild variant="brand" className="h-10 w-full"><Link href="/app/compose"><PenSquare />Create post</Link></Button>
+        )}
+      </div>
+
+      <nav className={cn('flex-1 space-y-0.5 overflow-y-auto pb-4 scrollbar-thin', collapsed ? 'px-2' : 'px-3')}>
+        {NAV.map((item, i) => item.section ? (
+          collapsed ? <div key={i} className="mx-3 my-3 h-px bg-border" /> : (
+            <div key={i} className="px-3 pb-1.5 pt-5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground/80">{item.section}</div>
+          )
+        ) : (
+          <Tip key={item.href} content={collapsed ? item.label : null} side="right">
+            <Link href={item.href}
+              className={cn('group relative flex items-center gap-3 rounded-lg py-2 text-[13.5px] font-semibold transition-colors',
+                collapsed ? 'justify-center px-0' : 'px-3',
+                isActive(item.href, pathname) ? 'bg-nav-active text-primary' : 'text-sidebar-foreground hover:bg-muted hover:text-foreground')}>
+              {isActive(item.href, pathname) && !collapsed && <span className="absolute -left-3 top-1.5 h-6 w-1 rounded-r-full bg-primary" />}
+              <item.icon className={cn('size-[18px] shrink-0', !isActive(item.href, pathname) && 'text-muted-foreground group-hover:text-foreground')} />
+              {!collapsed && item.label}
+            </Link>
+          </Tip>
+        ))}
+      </nav>
+
+      {ctx.user.is_superadmin && (
+        <div className={cn('border-t p-3', collapsed && 'px-2')}>
+          <Tip content={collapsed ? 'Admin panel' : null} side="right">
+            <Link href="/admin" className={cn('flex items-center gap-3 rounded-lg border border-white/10 bg-navy-900 py-2 text-[13px] font-semibold text-white transition hover:bg-navy-800 dark:bg-navy-700', collapsed ? 'justify-center' : 'px-3')}>
+              <ShieldCheck className="size-4 text-fuchsia-300" />{!collapsed && <>Admin panel<ChevronRight className="ml-auto size-4 text-white/50" /></>}
+            </Link>
+          </Tip>
+        </div>
+      )}
+      {collapsed && !mobile && (
+        <div className="border-t p-2">
+          <Tip content="Expand menu" side="right"><Button variant="ghost" size="icon" className="mx-auto flex" onClick={() => setCollapsed(false)} aria-label="Expand menu"><PanelLeftOpen /></Button></Tip>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -121,10 +222,16 @@ export default function AppLayout({ children }) {
   const { data, error, isLoading } = useMe();
   const [wsId, setWsId] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsedState] = useState(false);
+
+  useEffect(() => { try { setCollapsedState(localStorage.getItem('pp_nav') === 'collapsed'); } catch { /* ignore */ } }, []);
+  const setCollapsed = (v) => { setCollapsedState(v); try { localStorage.setItem('pp_nav', v ? 'collapsed' : 'open'); } catch { /* ignore */ } };
 
   useEffect(() => {
     if (error?.status === 401) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
   }, [error, router, pathname]);
+  // New accounts finish profile setup first.
+  useEffect(() => { if (data?.user && !data.user.onboarded_at) router.replace('/welcome'); }, [data, router]);
 
   useEffect(() => {
     if (!data?.workspaces?.length) return;
@@ -150,63 +257,74 @@ export default function AppLayout({ children }) {
   }), [workspace, data, qc]);
 
   if (isLoading || !ctx) {
-    return <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div>;
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <div className="flex flex-col items-center gap-3"><Logo href="/app" /><Loader2 className="size-5 animate-spin text-primary" /></div>
+      </div>
+    );
   }
 
-  const sidebar = (
-    <div className="flex h-full flex-col gap-4 p-4">
-      <div className="flex items-center justify-between px-1"><Logo href="/app" /></div>
-      <WorkspaceSwitcher workspaces={ctx.workspaces} workspace={workspace} onSwitch={ctx.switchWorkspace} />
-      <Button asChild variant="brand" className="w-full"><Link href="/app/compose"><PenSquare />Create post</Link></Button>
-      <nav className="flex-1 space-y-0.5 overflow-y-auto scrollbar-thin">
-        {NAV.map((item, i) => item.section ? (
-          <div key={i} className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{item.section}</div>
-        ) : (
-          <Link key={item.href} href={item.href}
-            className={cn('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-              (item.href === '/app' ? pathname === '/app' : pathname.startsWith(item.href)) ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
-            <item.icon className="size-4" />{item.label}
-          </Link>
-        ))}
-      </nav>
-      <div className="rounded-xl border bg-gradient-to-br from-accent to-card p-3">
-        <div className="flex -space-x-1">{['facebook', 'linkedin', 'threads', 'tiktok', 'x'].map((p) => <PlatformIcon key={p} platform={p} size="sm" className="size-5 rounded-md ring-2 ring-card" />)}</div>
-        <p className="mt-2 text-xs font-medium">More networks coming soon</p>
-        <p className="text-[11px] text-muted-foreground">Facebook, LinkedIn, Threads and more are on the roadmap.</p>
-      </div>
-    </div>
-  );
+  const section = EXTRA_TITLES[pathname] || NAV.find((n) => n.href && isActive(n.href, pathname))?.label || 'Dashboard';
+  const today = new Intl.DateTimeFormat('en-IN', { timeZone: workspace.timezone, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date());
 
   return (
     <SessionContext.Provider value={ctx}>
       <div className="flex min-h-screen">
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r bg-card/50 lg:block">{sidebar}</aside>
+        <aside className={cn('sticky top-0 hidden h-screen shrink-0 border-r transition-[width] duration-200 lg:block', collapsed ? 'w-[76px]' : 'w-[260px]')}>
+          <Sidebar ctx={ctx} workspace={workspace} pathname={pathname} collapsed={collapsed} setCollapsed={setCollapsed} />
+        </aside>
         {mobileOpen && (
           <div className="fixed inset-0 z-40 lg:hidden">
-            <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
-            <aside className="absolute inset-y-0 left-0 w-72 bg-card shadow-2xl">{sidebar}</aside>
+            <div className="absolute inset-0 bg-navy-900/50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+            <aside className="absolute inset-y-0 left-0 w-[280px] border-r shadow-2xl animate-in slide-in-from-left">
+              <Sidebar ctx={ctx} workspace={workspace} pathname={pathname} collapsed={false} setCollapsed={() => {}} mobile />
+            </aside>
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur lg:px-8">
+          <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-card/85 px-4 backdrop-blur-md lg:px-8">
             <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen((o) => !o)} aria-label="Menu">{mobileOpen ? <X /> : <Menu />}</Button>
+            <nav className="flex min-w-0 items-center gap-1.5 text-sm" aria-label="Breadcrumb">
+              <span className="hidden max-w-[220px] truncate font-medium text-muted-foreground sm:inline">{workspace.name}</span>
+              <ChevronRight className="hidden size-4 text-muted-foreground/60 sm:block" />
+              <span className="truncate font-bold">{section}</span>
+            </nav>
             <div className="ml-auto flex items-center gap-1">
+              <span className="mr-2 hidden items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground shadow-card md:flex">
+                <CalendarClock className="size-3.5 text-primary" />{today}<span className="font-normal">· {workspace.timezone.replace('_', ' ')}</span>
+              </span>
+              <Button asChild variant="brand" size="sm" className="mr-1 hidden sm:inline-flex xl:hidden"><Link href="/app/compose"><PenSquare />Create</Link></Button>
               <Notifications workspaceId={workspace.id} />
               <ThemeToggle />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" className="ml-1 rounded-full ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"><Avatar src={ctx.user.avatar_url} name={ctx.user.name} /></button>
+                  <button type="button" className="ml-1 flex items-center gap-2 rounded-full py-1 pl-1 pr-1 ring-offset-2 ring-offset-background transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:pr-3">
+                    <Avatar src={ctx.user.avatar_url} name={ctx.user.name} />
+                    <span className="hidden text-left text-[13px] leading-tight md:block"><span className="block font-semibold">{ctx.user.name.split(' ')[0]}</span><span className="block max-w-[140px] truncate text-[11px] capitalize text-muted-foreground">{ctx.user.job_title || workspace.role}</span></span>
+                  </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuLabel className="text-foreground">{ctx.user.name}<span className="block font-normal text-muted-foreground">{ctx.user.email}</span></DropdownMenuLabel>
+                <DropdownMenuContent className="w-60">
+                  <DropdownMenuLabel className="text-foreground"><span className="font-semibold">{ctx.user.name}</span><span className="block font-normal text-muted-foreground">{ctx.user.email}</span></DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => router.push('/app/settings')}><Settings />Settings</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => logout.mutate()}><LogOut />Sign out</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => router.push('/app/profile')}><UserRound />My profile</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => router.push('/app/settings')}><Settings />Brand settings</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => router.push('/app/accounts')}><Link2 />Connections</DropdownMenuItem>
+                  {ctx.user.is_superadmin && <DropdownMenuItem onSelect={() => router.push('/admin')}><ShieldCheck />Admin panel</DropdownMenuItem>}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem destructive onSelect={() => logout.mutate()}><LogOut />Sign out</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
           </header>
-          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+          <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 animate-fade-up lg:px-8 lg:py-8" key={pathname}>
+            {workspace.suspended_at ? (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
+                <div className="mb-4 rounded-full bg-destructive/10 p-3.5 text-destructive"><Ban className="size-6" /></div>
+                <h2 className="text-lg font-bold">{workspace.name} is suspended</h2>
+                <p className="mt-1 max-w-sm text-sm text-muted-foreground">Scheduled posts in this brand are on hold. Contact the PostPilot admin to reactivate it, or switch to another brand.</p>
+              </div>
+            ) : children}
+          </main>
         </div>
       </div>
     </SessionContext.Provider>

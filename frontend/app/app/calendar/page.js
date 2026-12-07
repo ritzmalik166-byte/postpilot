@@ -99,7 +99,7 @@ export default function CalendarPage() {
 
   return (
     <div>
-      <PageHeader title="Calendar" description="Drag a draft or scheduled post to another day to move it. The time stays the same."
+      <PageHeader title="Planner" description="Drag a draft or scheduled post to another day to move it. The time stays the same."
         actions={<Button asChild variant="brand"><Link href="/app/compose"><PenSquare />Create post</Link></Button>} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">

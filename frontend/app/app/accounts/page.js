@@ -124,7 +124,7 @@ function Accounts() {
 
   return (
     <div>
-      <PageHeader title="Accounts" description="Connect the social profiles this workspace publishes to." />
+      <PageHeader title="Connections" description="Connect the social profiles this brand publishes to. Add as many Instagram and YouTube profiles as you need." />
       {['instagram', 'youtube'].map((id) => (
         <NetworkCard key={id} id={id} platform={platforms?.find((p) => p.id === id)} canManage={canManage} onDemo={openDemo}
           accounts={accounts?.filter((a) => a.platform === id)} />

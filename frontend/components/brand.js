@@ -1,18 +1,17 @@
-import { AtSign, Send } from 'lucide-react';
+import { AtSign } from 'lucide-react';
 import {
   FaInstagram, FaFacebookF, FaLinkedinIn, FaYoutube, FaXTwitter, FaThreads, FaTiktok, FaPinterestP, FaGoogle,
 } from 'react-icons/fa6';
 import { SiOpenai, SiGoogledrive } from 'react-icons/si';
 import Link from 'next/link';
+import { LogoMark } from '@/components/LogoMark';
 import { cn } from '@/lib/utils';
 
-export function Logo({ className, href = '/' }) {
+export function Logo({ className, href = '/', collapsed = false, inverted = false }) {
   return (
-    <Link href={href} className={cn('flex items-center gap-2 font-display text-lg font-extrabold tracking-tight', className)}>
-      <span className="grid size-8 place-items-center rounded-xl bg-brand-gradient text-white shadow-md shadow-fuchsia-500/25">
-        <Send className="size-4 -rotate-12" strokeWidth={2.5} />
-      </span>
-      PostPilot
+    <Link href={href} className={cn('flex items-center gap-2.5 font-display text-[17px] font-extrabold tracking-tight', inverted ? 'text-white' : 'text-foreground', className)}>
+      <LogoMark />
+      {!collapsed && <span>Post<span className={inverted ? 'text-fuchsia-300' : 'text-primary'}>Pilot</span></span>}
     </Link>
   );
 }
