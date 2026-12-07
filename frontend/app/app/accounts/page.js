@@ -41,7 +41,7 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
   const { workspace } = useSession();
   const n = NETWORKS[id];
   const refresh = () => qc.invalidateQueries({ queryKey: ['accounts', workspace.id] });
-  const connect = useMutation({ mutationFn: () => api(`/accounts/${id}/connect`, { method: 'POST' }), onSuccess: (d) => { window.location.href = d.url; }, onError: (e) => toast.error(e.message) });
+  const connect = useMutation({ mutationFn: (method) => api(`/accounts/${id}/connect`, { method: 'POST', body: method ? { method } : {} }), onSuccess: (d) => { window.location.href = d.url; }, onError: (e) => toast.error(e.message) });
   const sync = useMutation({ mutationFn: (aid) => api(`/accounts/${aid}/sync`, { method: 'POST' }), onSuccess: () => { refresh(); toast.success('Account refreshed'); }, onError: (e) => toast.error(e.message) });
   const disconnect = useMutation({ mutationFn: (aid) => api(`/accounts/${aid}`, { method: 'DELETE' }), onSuccess: () => { refresh(); toast.success('Disconnected'); }, onError: (e) => toast.error(e.message) });
   const name = (a) => (id === 'instagram' ? `@${a.username}` : a.display_name || a.username);
@@ -57,10 +57,23 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
         {canManage && (
           <div className="flex flex-wrap gap-2">
             {platform?.simulator && <Button variant="outline" onClick={() => onDemo(id)}><FlaskConical />Add demo</Button>}
-            <Button variant="brand" onClick={() => connect.mutate()} loading={connect.isPending} disabled={platform && !platform.configured}><Plus />Connect {n.title}</Button>
+            {id === 'instagram' && platform?.instagramLogin && (
+              <Button variant="brand" onClick={() => connect.mutate('instagram')} loading={connect.isPending && connect.variables === 'instagram'}><Plus />Login with Instagram</Button>
+            )}
+            {(id !== 'instagram' || platform?.facebookLogin !== false) && (
+              <Button variant={id === 'instagram' && platform?.instagramLogin ? 'outline' : 'brand'} onClick={() => connect.mutate()} loading={connect.isPending && !connect.variables} disabled={platform && !platform.configured}>
+                <Plus />{id === 'instagram' && platform?.instagramLogin ? 'Via Facebook' : accounts?.length ? `Add another ${n.title} profile` : `Connect ${n.title}`}
+              </Button>
+            )}
           </div>
         )}
       </div>
+      {id === 'instagram' && accounts?.length > 0 && canManage && (
+        <div className="flex gap-3 border-b bg-primary/5 px-5 py-3 text-sm">
+          <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+          <p><b>Adding more Instagram profiles:</b> {platform?.instagramLogin ? <>click <b>Login with Instagram</b> and sign in with the username and password of the profile you want to add (any Business or Creator account, no Facebook Page needed). Repeat for each profile.</> : <>click <b>Add another Instagram profile</b>. On the Facebook screen, pick the Business Portfolio and the <b>new</b> Instagram account. Repeat for each profile.</>} Profiles already connected stay connected.</p>
+        </div>
+      )}
       {platform && !platform.configured && (
         <div className="flex gap-3 border-b bg-warning/10 px-5 py-3 text-sm">
           <Info className="mt-0.5 size-4 shrink-0 text-warning" />
