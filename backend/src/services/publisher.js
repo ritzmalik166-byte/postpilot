@@ -24,7 +24,8 @@ export function loadPostMedia(postId) {
  */
 export async function runPost(postId) {
   const claim = await query(
-    `UPDATE posts SET status = 'publishing' WHERE id = ? AND status = 'scheduled' AND COALESCE(run_at, scheduled_at) <= ?`,
+    `UPDATE posts SET status = 'publishing' WHERE id = ? AND status = 'scheduled' AND COALESCE(run_at, scheduled_at) <= ?
+        AND workspace_id NOT IN (SELECT id FROM workspaces WHERE suspended_at IS NOT NULL)`,
     [postId, new Date(Date.now() + 500)]
   );
   if (!claim.affectedRows) return false;

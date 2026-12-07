@@ -133,7 +133,8 @@ async function simulatePublish({ post, target, step }) {
   const id = `sim_${Date.now()}`;
   await step('publish', async () => { await sleep(300); return { data: { id }, message: 'Simulated publish' }; });
   if (post.first_comment) await step('first_comment', async () => ({ data: { id: `${id}_c` }, message: 'Simulated first comment' }));
-  return { platformPostId: id, permalink: `https://www.instagram.com/p/${id.slice(-11)}/` };
+  // No permalink: a made-up instagram.com link opens "Post isn't available"
+  return { platformPostId: id, permalink: null, message: 'Published (demo account: simulated, nothing was posted to Instagram)' };
 }
 
 /** Refresh profile counts. Returns the fields to store on social_accounts. */

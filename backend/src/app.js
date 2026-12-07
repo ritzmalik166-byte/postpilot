@@ -7,7 +7,7 @@ import pinoHttp from 'pino-http';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { pingDb } from './config/db.js';
-import { requireAuth } from './middleware/auth.js';
+import { requireAuth, requireSuperadmin } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import authRoutes from './modules/auth.routes.js';
 import workspaceRoutes from './modules/workspaces.routes.js';
@@ -19,6 +19,8 @@ import analyticsRoutes from './modules/analytics.routes.js';
 import notificationRoutes from './modules/notifications.routes.js';
 import integrationRoutes from './modules/integrations.routes.js';
 import { mcpRouter } from './modules/mcp.routes.js';
+import adminRoutes from './modules/admin.routes.js';
+import profileRoutes from './modules/profile.routes.js';
 
 export function createApp() {
   const app = express();
@@ -53,6 +55,8 @@ export function createApp() {
   app.use('/api/analytics', requireAuth, analyticsRoutes);
   app.use('/api/notifications', requireAuth, notificationRoutes);
   app.use('/api/integrations', requireAuth, integrationRoutes);
+  app.use('/api/profile', requireAuth, profileRoutes);
+  app.use('/api/admin', requireAuth, requireSuperadmin, adminRoutes);
 
   // ChatGPT connector (MCP). Authenticated by the key in the path, not the session cookie.
   app.use('/mcp', mcpRouter());

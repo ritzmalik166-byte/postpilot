@@ -51,6 +51,18 @@ const schema = z.object({
   // Public base URL of this API, used to build ChatGPT connector links ({PUBLIC_API_URL}/mcp/<key>)
   PUBLIC_API_URL: z.string().default('http://localhost:4100'),
   MCP_MAX_DOWNLOAD_MB: int(50),
+
+  // SMS OTP (same gateway as the RMW website). {otp}, {#num#} or {#var#} in the template is replaced with the code.
+  SMS_API_URL: z.string().optional(),
+  SMS_API_KEY: z.string().optional(),
+  SMS_SENDER_ID: z.string().optional(),
+  SMS_OTP_TEMPLATE: z.string().default("{#num#} is your verification code. Don't share your code with anyone. Team CONTENAISSANCE"),
+  SMS_TEMPLATE_ID: z.string().optional(),
+  OTP_SECRET: z.string().optional(),
+  // Development only: print OTPs to the API log instead of sending SMS when the gateway is not configured.
+  OTP_DEV_LOG: bool(false),
+  // Comma-separated emails that are always platform admins (they can open /admin).
+  ADMIN_EMAILS: z.string().default(''),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -67,5 +79,16 @@ if (isProd && (env.INSTAGRAM_SIMULATOR || env.YOUTUBE_SIMULATOR)) {
   process.exit(1);
 }
 
+if (isProd && env.OTP_DEV_LOG) {
+  console.error('OTP_DEV_LOG must be false in production.');
+  process.exit(1);
+}
+if (isProd && (!env.OTP_SECRET || env.OTP_SECRET.length < 16)) {
+  console.error('OTP_SECRET (16+ random characters) is required in production.');
+  process.exit(1);
+}
+
+export const smsConfigured = Boolean(env.SMS_API_URL && env.SMS_API_KEY && env.SMS_SENDER_ID);
+export const adminEmails = new Set(env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean));
 export const instagramConfigured = Boolean(env.INSTAGRAM_APP_ID && env.INSTAGRAM_APP_SECRET);
 export const googleConfigured = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);

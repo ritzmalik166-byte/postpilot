@@ -41,11 +41,13 @@ export async function sweep() {
         WHERE status = 'publishing' AND started_at < NOW(3) - INTERVAL 10 MINUTE`
     );
 
-    const due = await query(`SELECT id FROM posts WHERE status = 'scheduled' AND COALESCE(run_at, scheduled_at) <= ? ORDER BY run_at LIMIT 25`, [new Date(Date.now() + 500)]);
+    const due = await query(`SELECT id FROM posts WHERE status = 'scheduled' AND COALESCE(run_at, scheduled_at) <= ?
+        AND workspace_id NOT IN (SELECT id FROM workspaces WHERE suspended_at IS NOT NULL) ORDER BY run_at LIMIT 25`, [new Date(Date.now() + 500)]);
     for (const { id } of due) await runPost(id);
 
     const retries = await query(
-      `SELECT DISTINCT post_id FROM post_targets WHERE status = 'retrying' AND next_attempt_at <= NOW(3) LIMIT 25`
+      `SELECT DISTINCT t.post_id FROM post_targets t JOIN posts p ON p.id = t.post_id JOIN workspaces w ON w.id = p.workspace_id
+        WHERE t.status = 'retrying' AND t.next_attempt_at <= NOW(3) AND w.suspended_at IS NULL LIMIT 25`
     );
     for (const { post_id: id } of retries) await processTargets(id);
 

@@ -81,4 +81,6 @@ export async function runMaintenance() {
   await syncPostMetrics();
   await query('DELETE FROM oauth_states WHERE expires_at < NOW(3)');
   await query('DELETE FROM sessions WHERE expires_at < NOW(3)');
+  await query('DELETE FROM otp_challenges WHERE expires_at < NOW(3) - INTERVAL 1 DAY');
+  await query('DELETE FROM sms_logs WHERE created_at < NOW(3) - INTERVAL 90 DAY');
 }
