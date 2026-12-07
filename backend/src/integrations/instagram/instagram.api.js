@@ -65,8 +65,40 @@ export function authorizeUrl(state) {
   u.searchParams.set('response_type', 'code');
   u.searchParams.set('override_default_response_type', 'true');
   u.searchParams.set('display', 'popup');
+  // Always show the asset picker again, so another Instagram profile can be chosen on each connect.
+  u.searchParams.set('auth_type', 'rerequest');
   u.searchParams.set('state', state);
   return u.toString();
+}
+
+/** "Login with Instagram": the person signs in with their Instagram username and password. No Facebook Page needed. */
+export function instagramLoginUrl(state) {
+  const u = new URL('https://www.instagram.com/oauth/authorize');
+  u.searchParams.set('client_id', env.INSTAGRAM_LOGIN_APP_ID);
+  u.searchParams.set('redirect_uri', env.INSTAGRAM_REDIRECT_URI);
+  u.searchParams.set('response_type', 'code');
+  u.searchParams.set('scope', IG_SCOPES.join(','));
+  u.searchParams.set('force_reauth', 'true'); // always show the login screen, so a different account can be added each time
+  u.searchParams.set('state', state);
+  return u.toString();
+}
+
+/** Instagram-login code -> short-lived token -> long-lived (60 day) "IG…" token */
+export async function exchangeInstagramCode(code) {
+  const { data: short } = await request('https://api.instagram.com/oauth/access_token', {
+    method: 'POST',
+    form: {
+      client_id: env.INSTAGRAM_LOGIN_APP_ID,
+      client_secret: env.INSTAGRAM_LOGIN_APP_SECRET,
+      grant_type: 'authorization_code',
+      redirect_uri: env.INSTAGRAM_REDIRECT_URI,
+      code,
+    },
+  });
+  const { data: long } = await request('https://graph.instagram.com/access_token', {
+    params: { grant_type: 'ig_exchange_token', client_secret: env.INSTAGRAM_LOGIN_APP_SECRET, access_token: short.access_token },
+  });
+  return { accessToken: long.access_token, expiresIn: long.expires_in || SIXTY_DAYS, scopes: short.permissions || null };
 }
 
 const FB_OAUTH = () => `https://graph.facebook.com/${env.INSTAGRAM_API_VERSION}/oauth/access_token`;

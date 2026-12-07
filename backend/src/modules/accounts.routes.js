@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { env, instagramConfigured, googleConfigured } from '../config/env.js';
+import { env, instagramConfigured, instagramLoginConfigured, googleConfigured } from '../config/env.js';
 import { query, one } from '../config/db.js';
 import { logger } from '../config/logger.js';
 import { requireWorkspace } from '../middleware/auth.js';
@@ -20,7 +20,7 @@ const PUBLIC_FIELDS = `id, platform, external_id, username, display_name, avatar
 router.get('/platforms', (_req, res) => {
   res.json({
     platforms: PLATFORMS.map((p) => (p.id === 'instagram'
-      ? { ...p, configured: instagramConfigured, simulator: env.INSTAGRAM_SIMULATOR }
+      ? { ...p, configured: instagramConfigured || instagramLoginConfigured, facebookLogin: instagramConfigured, instagramLogin: instagramLoginConfigured, simulator: env.INSTAGRAM_SIMULATOR }
       : p.id === 'youtube' ? { ...p, configured: googleConfigured, simulator: env.YOUTUBE_SIMULATOR } : p)),
   });
 });
@@ -36,15 +36,21 @@ router.get('/accounts', requireWorkspace('viewer'), ah(async (req, res) => {
 // ---- Instagram OAuth -------------------------------------------------------
 
 router.post('/accounts/instagram/connect', requireWorkspace('admin'), ah(async (req, res) => {
-  if (!instagramConfigured) {
+  // method 'instagram' = sign in with Instagram username/password; default = Facebook Login for Business
+  const viaInstagram = req.body?.method === 'instagram';
+  if (viaInstagram && !instagramLoginConfigured) {
+    throw badRequest('Login with Instagram is not set up on this server yet. Add INSTAGRAM_LOGIN_APP_ID and INSTAGRAM_LOGIN_APP_SECRET to the API .env.');
+  }
+  if (!viaInstagram && !instagramConfigured) {
     throw badRequest('Instagram is not set up on this server yet. Add INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET and INSTAGRAM_CONFIG_ID to the API .env.');
   }
-  const state = randomToken(32);
+  // The state column is 43 chars: Instagram-login states carry an "igl_" prefix so the callback knows which exchange to use.
+  const state = viaInstagram ? `igl_${randomToken(29)}` : randomToken(32);
   await query(
     "INSERT INTO oauth_states (state, workspace_id, user_id, platform, expires_at) VALUES (?, ?, ?, 'instagram', NOW(3) + INTERVAL 15 MINUTE)",
     [state, req.workspace.id, req.user.id]
   );
-  res.json({ url: ig.authorizeUrl(state) });
+  res.json({ url: viaInstagram ? ig.instagramLoginUrl(state) : ig.authorizeUrl(state) });
 }));
 
 /** Instagram redirects the browser here (through the web origin, so the session cookie is present). */
@@ -58,7 +64,8 @@ router.get('/accounts/instagram/callback', ah(async (req, res) => {
   if (denied || !code) return back({ error: denied || 'Instagram did not grant access.' });
 
   try {
-    const { accessToken, expiresIn, scopes } = await ig.exchangeCode(String(code).replace(/#_$/, ''));
+    const cleanCode = String(code).replace(/#_$/, '');
+    const { accessToken, expiresIn, scopes } = state.startsWith('igl_') ? await ig.exchangeInstagramCode(cleanCode) : await ig.exchangeCode(cleanCode);
     const profiles = await ig.getProfiles(accessToken);
     if (!profiles.length) return back({ error: 'No Instagram Business/Creator account was shared. Make sure your Instagram is a professional account and select it on the login screen.' });
     for (const p of profiles) {
