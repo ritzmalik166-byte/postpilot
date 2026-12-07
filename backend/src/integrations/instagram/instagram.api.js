@@ -137,7 +137,7 @@ async function grantedProfiles(token) {
     scopes = data?.data?.granular_scopes || [];
   } catch { return []; }
   const idsFor = (names) => [...new Set(scopes.filter((s) => names.includes(s.scope)).flatMap((s) => s.target_ids || []))];
-  const igIds = new Set(idsFor(['instagram_basic', 'instagram_content_publish', 'instagram_manage_insights']));
+  const igIds = new Set(scopes.filter((s) => s.scope.startsWith('instagram_')).flatMap((s) => s.target_ids || []));
   for (const pageId of idsFor(['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'])) {
     try {
       const { data: pg } = await request(`${GRAPH(token)}/${pageId}`, { params: { fields: 'instagram_business_account', access_token: token } });
@@ -151,6 +151,7 @@ async function grantedProfiles(token) {
       if (a?.id) out.push({ ...a, user_id: a.id, account_type: 'BUSINESS' });
     } catch { /* not an IG professional account or not readable */ }
   }
+  if (!out.length) console.warn('[instagram] login granted no Instagram accounts', JSON.stringify(scopes));
   return out;
 }
 
