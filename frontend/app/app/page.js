@@ -12,6 +12,7 @@ import { Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle, Skelet
 import { PlatformIcon } from '@/components/brand';
 import { Thumb, Countdown } from '@/components/app/bits';
 import { PostDetail } from '@/components/app/PostDetail';
+import { InstagramInsights } from '@/components/app/InstagramInsights';
 
 const ROADMAP = [
   { label: 'Instagram scheduling, timer, logs', status: 'Live' },
@@ -68,6 +69,8 @@ export default function Dashboard() {
         <Link href="/app/analytics"><Kpi icon={Eye} color="sky" label="Reach · last 30 days" value={data ? compact(data.reachLast30Days) : null} loading={isLoading} hint="Accounts reached by your posts" className="transition hover:border-primary/40" /></Link>
         <Link href="/app/posts?status=failed"><Kpi icon={AlertTriangle} color={data?.failedLast7Days ? 'red' : 'slate'} label="Failed · last 7 days" value={data?.failedLast7Days} loading={isLoading} hint={data?.failedLast7Days ? 'Open to see why and retry' : 'Everything went out'} className="transition hover:border-primary/40" /></Link>
       </div>
+
+      {accounts?.some((a) => a.platform === 'instagram') && <InstagramInsights accounts={accounts} tz={tz} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.5fr_1fr]">
         <Card>
