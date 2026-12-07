@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { query, one } from '../config/db.js';
 import { requireWorkspace } from '../middleware/auth.js';
 import { ah, notFound } from '../utils/http.js';
+import { decrypt } from '../utils/crypto.js';
+import * as ig from '../integrations/instagram/instagram.api.js';
 
 const router = Router();
 
@@ -82,6 +84,94 @@ router.get('/accounts/:id', requireWorkspace('viewer'), ah(async (req, res) => {
     totals: { ...totals, posts: posts.length, engagementRate: totals.reach ? engagement(totals) / totals.reach : null },
     topPosts: [...posts].sort((a, b) => b.engagement - a.engagement).slice(0, 5),
   });
+}));
+
+/**
+ * Live Instagram insights straight from the Graph API: profile totals, account insights for the period,
+ * a daily reach series and the latest posts on the profile with their own metrics.
+ * Each part is fetched independently so a missing permission degrades one section, not the whole page.
+ * Cached for 10 minutes per account and range.
+ */
+const liveCache = new Map();
+const LIVE_TTL_MS = 10 * 60 * 1000;
+
+router.get('/instagram/:id/live', requireWorkspace('viewer'), ah(async (req, res) => {
+  const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 1), 30); // Meta allows at most 30 days per request
+  const account = await one(
+    `SELECT * FROM social_accounts WHERE id = ? AND workspace_id = ? AND platform = 'instagram'`, [req.params.id, req.workspace.id]);
+  if (!account) throw notFound('Instagram account not found');
+
+  const key = `${account.id}:${days}`;
+  const hit = liveCache.get(key);
+  if (hit && Date.now() - hit.at < LIVE_TTL_MS && req.query.refresh !== '1') return res.json({ ...hit.data, cached: true });
+
+  const profile = {
+    id: account.id, username: account.username, display_name: account.display_name, avatar_url: account.avatar_url,
+    followers_count: account.followers_count, following_count: account.following_count, media_count: account.media_count,
+  };
+  if (account.is_simulated || !account.access_token_enc) return res.json({ profile, unavailable: 'This account has no live Instagram token.' });
+
+  const token = decrypt(account.access_token_enc);
+  const igId = account.external_id;
+  const until = Math.floor(Date.now() / 1000);
+  const since = until - days * 86400;
+  const errors = {};
+  const attempt = async (name, fn) => { try { return await fn(); } catch (err) { errors[name] = err.message; return null; } };
+
+  const [live, totalsRes, seriesRes, followerRes, mediaRes] = await Promise.all([
+    attempt('profile', () => ig.getProfile(token, igId)),
+    attempt('insights', () => ig.getAccountInsights(igId, token, {
+      metrics: ['reach', 'views', 'accounts_engaged', 'total_interactions', 'likes', 'comments', 'shares', 'saves', 'profile_views', 'website_clicks'],
+      since, until, metricType: 'total_value',
+    })),
+    attempt('reachSeries', () => ig.getAccountInsights(igId, token, { metrics: ['reach'], since, until, metricType: 'time_series' })),
+    attempt('followerSeries', () => ig.getAccountInsights(igId, token, { metrics: ['follower_count'], since, until })),
+    attempt('media', () => ig.getRecentMedia(igId, token, 24)),
+  ]);
+
+  if (live) Object.assign(profile, {
+    username: live.username || profile.username, display_name: live.name || profile.display_name,
+    avatar_url: live.profile_picture_url || profile.avatar_url, followers_count: live.followers_count ?? profile.followers_count,
+    following_count: live.follows_count ?? profile.following_count, media_count: live.media_count ?? profile.media_count,
+  });
+
+  const totals = Object.fromEntries((totalsRes?.data?.data || []).map((m) => [m.name, m.total_value?.value ?? 0]));
+  const series = (r, name) => (r?.data?.data || []).find((m) => m.name === name)?.values?.map((v) => ({ date: v.end_time?.slice(0, 10), value: v.value ?? 0 })) || [];
+  const reachDaily = series(seriesRes, 'reach');
+  const followersDaily = series(followerRes, 'follower_count'); // new followers per day (Meta only reports it for 100+ follower accounts)
+
+  const mediaList = mediaRes?.data?.data || [];
+  const posts = await Promise.all(mediaList.map(async (m) => {
+    const isStory = m.media_product_type === 'STORY';
+    const metrics = isStory ? ['reach', 'views', 'replies'] : ['reach', 'views', 'saved', 'shares', 'total_interactions'];
+    const ins = await ig.getMediaInsights(m.id, token, metrics).then((r) => r.data, () => null);
+    const mm = Object.fromEntries((ins?.data || []).map((x) => [x.name, x.values?.[0]?.value ?? x.total_value?.value ?? 0]));
+    const likes = m.like_count ?? 0;
+    const comments = m.comments_count ?? 0;
+    const interactions = mm.total_interactions ?? likes + comments + (mm.saved || 0) + (mm.shares || 0);
+    return {
+      id: m.id, caption: m.caption ? m.caption.slice(0, 220) : '', type: m.media_product_type === 'REELS' ? 'reel' : m.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : m.media_type === 'VIDEO' ? 'video' : 'image',
+      thumb: m.thumbnail_url || m.media_url, permalink: m.permalink, timestamp: m.timestamp,
+      likes, comments, reach: mm.reach ?? null, views: mm.views ?? null, saved: mm.saved ?? null, shares: mm.shares ?? null,
+      interactions, engagementRate: mm.reach ? interactions / mm.reach : null,
+    };
+  }));
+
+  const inRange = posts.filter((p) => new Date(p.timestamp).getTime() / 1000 >= since);
+  const byType = Object.values(posts.reduce((acc, p) => {
+    acc[p.type] ||= { type: p.type, posts: 0, reach: 0, interactions: 0 };
+    acc[p.type].posts += 1; acc[p.type].reach += p.reach || 0; acc[p.type].interactions += p.interactions;
+    return acc;
+  }, {})).map((t) => ({ ...t, avgReach: Math.round(t.reach / t.posts), avgInteractions: Math.round(t.interactions / t.posts) }));
+
+  const data = {
+    profile, days, totals, reachDaily, followersDaily, posts, byType,
+    postsInRange: inRange.length,
+    avgEngagementRate: (() => { const r = posts.filter((p) => p.engagementRate != null); return r.length ? r.reduce((s, p) => s + p.engagementRate, 0) / r.length : null; })(),
+    errors, fetchedAt: new Date().toISOString(),
+  };
+  liveCache.set(key, { at: Date.now(), data });
+  res.json(data);
 }));
 
 // Common Instagram guidance for India-based audiences, used until an account has enough history.

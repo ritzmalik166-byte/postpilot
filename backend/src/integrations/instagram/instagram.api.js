@@ -190,3 +190,15 @@ export const getPublishingLimit = (igUserId, token) =>
 
 export const getMediaInsights = (mediaId, token, metrics) =>
   request(`${GRAPH(token)}/${mediaId}/insights`, { params: { metric: metrics.join(','), access_token: token } });
+
+const MEDIA_FIELDS = 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count';
+
+/** The account's most recent posts (everything on the profile, not only what PostPilot published). */
+export const getRecentMedia = (igUserId, token, limit = 24) =>
+  request(`${GRAPH(token)}/${igUserId}/media`, { params: { fields: MEDIA_FIELDS, limit, access_token: token } });
+
+/** Account-level insights. period=day; pass metric_type 'total_value' for totals or 'time_series' for a daily series. */
+export const getAccountInsights = (igUserId, token, { metrics, since, until, metricType, breakdown }) =>
+  request(`${GRAPH(token)}/${igUserId}/insights`, {
+    params: { metric: metrics.join(','), period: 'day', since, until, metric_type: metricType, breakdown, access_token: token },
+  });
