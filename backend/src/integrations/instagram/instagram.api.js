@@ -116,12 +116,42 @@ export async function getProfiles(token) {
   });
   const accounts = (data.data || []).map((pg) => pg.instagram_business_account).filter(Boolean);
   if (accounts.length) return accounts.map((a) => ({ ...a, user_id: a.id, account_type: 'BUSINESS' }));
+  // Pages owned by a Business Portfolio often don't appear in /me/accounts. The token's granular scopes
+  // list exactly which Pages and Instagram accounts this login granted, so load those directly.
+  const granted = await grantedProfiles(token);
+  if (granted.length) return granted;
   // Logged in with Instagram (no Facebook Page): the token itself belongs to the IG account.
   try {
     const { data: me } = await request(`${GRAPH(token)}/me`, { params: { fields: IG_FIELDS, access_token: token } });
     if (me?.username) return [{ ...me, user_id: me.id, account_type: 'BUSINESS' }];
   } catch { /* fall through */ }
   return [];
+}
+
+async function grantedProfiles(token) {
+  let scopes = [];
+  try {
+    const { data } = await request(`https://graph.facebook.com/${env.INSTAGRAM_API_VERSION}/debug_token`, {
+      params: { input_token: token, access_token: `${env.INSTAGRAM_APP_ID}|${env.INSTAGRAM_APP_SECRET}` },
+    });
+    scopes = data?.data?.granular_scopes || [];
+  } catch { return []; }
+  const idsFor = (names) => [...new Set(scopes.filter((s) => names.includes(s.scope)).flatMap((s) => s.target_ids || []))];
+  const igIds = new Set(idsFor(['instagram_basic', 'instagram_content_publish', 'instagram_manage_insights']));
+  for (const pageId of idsFor(['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'])) {
+    try {
+      const { data: pg } = await request(`${GRAPH(token)}/${pageId}`, { params: { fields: 'instagram_business_account', access_token: token } });
+      if (pg?.instagram_business_account?.id) igIds.add(pg.instagram_business_account.id);
+    } catch { /* page not readable with this token */ }
+  }
+  const out = [];
+  for (const id of igIds) {
+    try {
+      const { data: a } = await request(`${GRAPH(token)}/${id}`, { params: { fields: IG_FIELDS, access_token: token } });
+      if (a?.id) out.push({ ...a, user_id: a.id, account_type: 'BUSINESS' });
+    } catch { /* not an IG professional account or not readable */ }
+  }
+  return out;
 }
 
 export async function getProfile(token, igUserId = null) {
