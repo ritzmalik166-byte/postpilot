@@ -19,37 +19,69 @@ const TYPE = {
   image: { label: 'Photo', icon: ImageIcon },
   video: { label: 'Video', icon: PlayCircle },
 };
-const SORTS = [
-  { value: 'recent', label: 'Latest' },
-  { value: 'reach', label: 'Reach' },
-  { value: 'interactions', label: 'Engagement' },
+
+const COLS = [
+  { key: 'reach', label: 'Reach' },
+  { key: 'views', label: 'Views' },
+  { key: 'likes', label: 'Likes' },
+  { key: 'comments', label: 'Comments' },
+  { key: 'saved', label: 'Saves' },
+  { key: 'shares', label: 'Shares' },
+  { key: 'interactions', label: 'Interactions' },
+  { key: 'engagementRate', label: 'Eng. rate', format: pct },
 ];
 
-function PostCard({ p, tz }) {
-  const T = TYPE[p.type] || TYPE.image;
+/** Metricool-style post table: one row per post, one sortable column per metric, best value per column highlighted. */
+function PostsTable({ posts, tz, sort, setSort }) {
+  const best = Object.fromEntries(COLS.map((c) => [c.key, Math.max(...posts.map((p) => p[c.key] ?? -1))]));
+  const Th = ({ k, children, className }) => (
+    <th className={cn('whitespace-nowrap px-3 py-2.5 font-medium', className)}>
+      <button type="button" onClick={() => setSort(k)} className={cn('inline-flex items-center gap-1 hover:text-foreground', sort === k && 'text-foreground')}>
+        {children}{sort === k && <span aria-hidden>↓</span>}
+      </button>
+    </th>
+  );
   return (
-    <a href={p.permalink} target="_blank" rel="noreferrer" className="group overflow-hidden rounded-xl border bg-card transition hover:border-primary/40 hover:shadow-card">
-      <div className="relative aspect-square bg-muted">
-        {p.thumb
-          ? <img src={p.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover transition group-hover:scale-[1.02]" />
-          : <div className="grid size-full place-items-center text-muted-foreground"><T.icon className="size-6" /></div>}
-        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white"><T.icon className="size-3" />{T.label}</span>
-        {p.engagementRate != null && <span className="absolute right-2 top-2 rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-semibold text-primary-foreground">{pct(p.engagementRate)}</span>}
-        <ExternalLink className="absolute bottom-2 right-2 size-4 text-white opacity-0 drop-shadow transition group-hover:opacity-100" />
-      </div>
-      <div className="space-y-2 p-3">
-        <p className="line-clamp-2 min-h-[2.5em] text-xs text-muted-foreground">{p.caption || <span className="italic">No caption</span>}</p>
-        <div className="grid grid-cols-3 gap-1 text-center text-[11px]">
-          <span title="Reach"><Eye className="mx-auto mb-0.5 size-3.5 text-muted-foreground" /><b className="tabular-nums">{compact(p.reach)}</b></span>
-          <span title="Likes"><Heart className="mx-auto mb-0.5 size-3.5 text-muted-foreground" /><b className="tabular-nums">{compact(p.likes)}</b></span>
-          <span title="Comments"><MessageCircle className="mx-auto mb-0.5 size-3.5 text-muted-foreground" /><b className="tabular-nums">{compact(p.comments)}</b></span>
-          <span title="Views"><PlayCircle className="mx-auto mb-0.5 size-3.5 text-muted-foreground" /><b className="tabular-nums">{compact(p.views)}</b></span>
-          <span title="Saves"><Bookmark className="mx-auto mb-0.5 size-3.5 text-muted-foreground" /><b className="tabular-nums">{compact(p.saved)}</b></span>
-          <span title="Shares"><Send className="mx-auto mb-0.5 size-3.5 text-muted-foreground" /><b className="tabular-nums">{compact(p.shares)}</b></span>
-        </div>
-        <p className="text-[11px] text-muted-foreground">{fmt(p.timestamp, tz, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-      </div>
-    </a>
+    <div className="-mx-5 overflow-x-auto">
+      <table className="w-full min-w-[960px] text-sm">
+        <thead className="border-y bg-muted/40 text-left text-xs text-muted-foreground">
+          <tr>
+            <Th k="recent" className="pl-5">Post</Th>
+            {COLS.map((c) => <Th key={c.key} k={c.key} className="text-right [&>button]:ml-auto [&>button]:flex">{c.label}</Th>)}
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {posts.map((p) => {
+            const T = TYPE[p.type] || TYPE.image;
+            return (
+              <tr key={p.id} className="group transition hover:bg-muted/40">
+                <td className="py-2.5 pl-5 pr-3">
+                  <a href={p.permalink} target="_blank" rel="noreferrer" className="flex max-w-[360px] items-center gap-3">
+                    <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-muted">
+                      {p.thumb && <img src={p.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" />}
+                      <span className="absolute bottom-0.5 right-0.5 grid size-4 place-items-center rounded bg-black/65 text-white"><T.icon className="size-2.5" /></span>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium group-hover:text-primary">{p.caption?.split('\n')[0] || <i className="text-muted-foreground">No caption</i>}</span>
+                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">{T.label} · {fmt(p.timestamp, tz, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}<ExternalLink className="size-3 opacity-0 group-hover:opacity-100" /></span>
+                    </span>
+                  </a>
+                </td>
+                {COLS.map((c) => {
+                  const v = p[c.key];
+                  const top = v != null && v > 0 && v === best[c.key];
+                  return (
+                    <td key={c.key} className="px-3 text-right tabular-nums">
+                      <span className={cn('rounded-md px-1.5 py-0.5', top && 'bg-primary/15 font-semibold text-primary')}>{v == null ? '–' : c.format ? c.format(v) : v.toLocaleString('en-IN')}</span>
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -80,10 +112,11 @@ export function InstagramInsights({ accounts, tz }) {
   const newFollowers = data?.followersDaily?.reduce((s, d) => s + d.value, 0);
   const insightsMissing = data?.errors?.insights;
   const posts = [...(data?.posts || [])].sort((a, b) => (sort === 'recent' ? new Date(b.timestamp) - new Date(a.timestamp) : (b[sort] ?? -1) - (a[sort] ?? -1)));
+  const SORTS = [{ value: 'recent', label: 'Latest' }, { value: 'reach', label: 'Reach' }, { value: 'interactions', label: 'Engagement' }];
   const top = [...(data?.posts || [])].sort((a, b) => b.interactions - a.interactions)[0];
 
   return (
-    <section className="space-y-4">
+    <section className="min-w-0 space-y-4">
       {/* Profile header */}
       <Card className="p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
@@ -210,15 +243,13 @@ export function InstagramInsights({ accounts, tz }) {
       {/* Posts */}
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-          <div><CardTitle>Posts</CardTitle><CardDescription>Latest posts on @{p.username} with their own numbers. Click one to open it on Instagram.</CardDescription></div>
+          <div><CardTitle>Posts</CardTitle><CardDescription>Latest {posts.length} posts on @{p.username}. Click a column to sort, a post to open it. Best value in each column is highlighted.</CardDescription></div>
           <Segmented value={sort} onChange={setSort} options={SORTS} />
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4]" />)}</div>
-          ) : posts.length ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{posts.map((x) => <PostCard key={x.id} p={x} tz={tz} />)}</div>
-          ) : <p className="py-8 text-center text-sm text-muted-foreground">{data?.errors?.media ? `Could not load posts: ${data.errors.media}` : 'No posts on this profile yet.'}</p>}
+          {isLoading ? <Skeleton className="h-72" /> : posts.length
+            ? <PostsTable posts={posts} tz={tz} sort={sort} setSort={setSort} />
+            : <p className="py-8 text-center text-sm text-muted-foreground">{data?.errors?.media ? `Could not load posts: ${data.errors.media}` : 'No posts on this profile yet.'}</p>}
         </CardContent>
       </Card>
     </section>

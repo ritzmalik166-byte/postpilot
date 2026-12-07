@@ -316,7 +316,7 @@ export default function AppLayout({ children }) {
               </DropdownMenu>
             </div>
           </header>
-          <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 animate-fade-up lg:px-8 lg:py-8" key={pathname}>
+          <main className="mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 py-6 animate-fade-up lg:px-8 lg:py-8" key={pathname}>
             {workspace.suspended_at ? (
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
                 <div className="mb-4 rounded-full bg-destructive/10 p-3.5 text-destructive"><Ban className="size-6" /></div>
