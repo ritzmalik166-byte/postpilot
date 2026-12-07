@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Logo, PlatformIcon } from '@/components/brand';
 import { Button } from '@/components/ui';
+import { SignedInRedirect } from '@/components/SignedInRedirect';
 
 const FEATURES = [
   { icon: Timer, title: 'Exact-time scheduler', text: 'Pick the minute. A live countdown shows what goes out next, and failed attempts retry automatically.' },
@@ -78,6 +79,7 @@ function ProductMock() {
 export default function Landing() {
   return (
     <div className="overflow-x-hidden">
+      <SignedInRedirect />
       <header className="sticky top-0 z-40 border-b bg-card/85 backdrop-blur-md">
         <div className="container flex h-16 items-center gap-6">
           <Logo />
