@@ -37,7 +37,7 @@ router.get('/accounts', requireWorkspace('viewer'), ah(async (req, res) => {
 
 router.post('/accounts/instagram/connect', requireWorkspace('admin'), ah(async (req, res) => {
   if (!instagramConfigured) {
-    throw badRequest('Instagram is not set up on this server yet. Add INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET to the API .env.');
+    throw badRequest('Instagram is not set up on this server yet. Add INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET and INSTAGRAM_CONFIG_ID to the API .env.');
   }
   const state = randomToken(32);
   await query(
@@ -59,7 +59,9 @@ router.get('/accounts/instagram/callback', ah(async (req, res) => {
 
   try {
     const { accessToken, expiresIn, scopes } = await ig.exchangeCode(String(code).replace(/#_$/, ''));
-    const p = await ig.getProfile(accessToken);
+    const profiles = await ig.getProfiles(accessToken);
+    if (!profiles.length) return back({ error: 'No Instagram Business/Creator account was shared. Make sure your Instagram is a professional account and select it on the login screen.' });
+    for (const p of profiles) {
     const r = await query(
       `INSERT INTO social_accounts (workspace_id, platform, external_id, username, display_name, avatar_url, account_type,
           access_token_enc, token_expires_at, scopes, status, followers_count, following_count, media_count, last_synced_at, connected_by)
@@ -74,7 +76,8 @@ router.get('/accounts/instagram/callback', ah(async (req, res) => {
         p.followers_count ?? null, p.follows_count ?? null, p.media_count ?? null, req.user.id]
     );
     await logActivity({ workspaceId: st.workspace_id, userId: req.user.id, category: 'account', action: 'account.connected', entityType: 'social_account', entityId: r.insertId, summary: `Connected Instagram @${p.username}`, meta: { account_type: p.account_type }, req });
-    return back({ connected: 'instagram', username: p.username });
+    }
+    return back({ connected: 'instagram', username: profiles.map((p) => p.username).join(', @') });
   } catch (err) {
     logger.warn({ err: err.message }, 'Instagram connect failed');
     await logActivity({ workspaceId: st.workspace_id, userId: req.user.id, category: 'account', action: 'account.connect_failed', summary: `Instagram connection failed: ${err.message}`, req });

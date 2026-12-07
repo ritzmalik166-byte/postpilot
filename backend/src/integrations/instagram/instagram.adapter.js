@@ -143,7 +143,7 @@ async function syncAccount(account) {
     const base = account.followers_count || 1200;
     return { followers_count: base + Math.floor(Math.random() * 25), following_count: account.following_count, media_count: account.media_count };
   }
-  const p = await ig.getProfile(decrypt(account.access_token_enc));
+  const p = await ig.getProfile(decrypt(account.access_token_enc), account.external_id);
   return {
     username: p.username, display_name: p.name || p.username, avatar_url: p.profile_picture_url || null,
     account_type: p.account_type || null, followers_count: p.followers_count ?? null,

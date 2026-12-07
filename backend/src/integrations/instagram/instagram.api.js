@@ -12,7 +12,12 @@ export const IG_SCOPES = [
   'instagram_business_manage_comments',
 ];
 
-const GRAPH = () => `https://graph.instagram.com/${env.INSTAGRAM_API_VERSION}`;
+/**
+ * Unified login (Facebook Login for Business + config_id) gives Facebook user tokens ("EAA…"),
+ * which talk to graph.facebook.com. Older Instagram-login tokens ("IG…") use graph.instagram.com.
+ */
+const isFbToken = (token) => !String(token || '').startsWith('IG');
+const GRAPH = (token) => `https://graph.${isFbToken(token) ? 'facebook' : 'instagram'}.com/${env.INSTAGRAM_API_VERSION}`;
 
 // Error codes Meta documents as temporary (rate limits, service unavailable, media not ready).
 const RETRYABLE_CODES = new Set([1, 2, 4, 17, 32, 341, 368, 613, 9004, 9007, 2207001, 2207003, 2207020, 2207032]);
@@ -53,43 +58,79 @@ async function request(url, { method = 'GET', params = {}, form = null } = {}) {
 }
 
 export function authorizeUrl(state) {
-  const u = new URL('https://www.instagram.com/oauth/authorize');
+  const u = new URL(`https://www.facebook.com/${env.INSTAGRAM_API_VERSION}/dialog/oauth`);
   u.searchParams.set('client_id', env.INSTAGRAM_APP_ID);
+  u.searchParams.set('config_id', env.INSTAGRAM_CONFIG_ID);
   u.searchParams.set('redirect_uri', env.INSTAGRAM_REDIRECT_URI);
   u.searchParams.set('response_type', 'code');
-  u.searchParams.set('scope', IG_SCOPES.join(','));
+  u.searchParams.set('override_default_response_type', 'true');
+  u.searchParams.set('display', 'popup');
   u.searchParams.set('state', state);
-  u.searchParams.set('enable_fb_login', '0');
   return u.toString();
 }
 
-/** code -> short-lived token -> 60-day long-lived token */
+const FB_OAUTH = () => `https://graph.facebook.com/${env.INSTAGRAM_API_VERSION}/oauth/access_token`;
+const SIXTY_DAYS = 60 * 24 * 3600;
+
+/** code -> short-lived Facebook user token -> long-lived (~60 day) token */
 export async function exchangeCode(code) {
-  const { data: short } = await request('https://api.instagram.com/oauth/access_token', {
-    method: 'POST',
-    form: {
+  const { data: short } = await request(FB_OAUTH(), {
+    params: {
       client_id: env.INSTAGRAM_APP_ID,
       client_secret: env.INSTAGRAM_APP_SECRET,
-      grant_type: 'authorization_code',
       redirect_uri: env.INSTAGRAM_REDIRECT_URI,
       code,
     },
   });
-  const { data: long } = await request('https://graph.instagram.com/access_token', {
-    params: { grant_type: 'ig_exchange_token', client_secret: env.INSTAGRAM_APP_SECRET, access_token: short.access_token },
+  const { data: long } = await request(FB_OAUTH(), {
+    params: {
+      grant_type: 'fb_exchange_token',
+      client_id: env.INSTAGRAM_APP_ID,
+      client_secret: env.INSTAGRAM_APP_SECRET,
+      fb_exchange_token: short.access_token,
+    },
   });
-  return { accessToken: long.access_token, expiresIn: long.expires_in, scopes: short.permissions };
+  return { accessToken: long.access_token, expiresIn: long.expires_in || SIXTY_DAYS, scopes: null };
 }
 
 export async function refreshToken(token) {
+  if (isFbToken(token)) {
+    const { data } = await request(FB_OAUTH(), {
+      params: { grant_type: 'fb_exchange_token', client_id: env.INSTAGRAM_APP_ID, client_secret: env.INSTAGRAM_APP_SECRET, fb_exchange_token: token },
+    });
+    return { accessToken: data.access_token, expiresIn: data.expires_in || SIXTY_DAYS };
+  }
   const { data } = await request('https://graph.instagram.com/refresh_access_token', {
     params: { grant_type: 'ig_refresh_token', access_token: token },
   });
   return { accessToken: data.access_token, expiresIn: data.expires_in };
 }
 
-export async function getProfile(token) {
-  const { data } = await request(`${GRAPH()}/me`, {
+const IG_FIELDS = 'id,username,name,profile_picture_url,followers_count,follows_count,media_count';
+
+/** Every Instagram professional account the login granted (one per linked Page, or the Instagram-login account). */
+export async function getProfiles(token) {
+  if (!isFbToken(token)) return [await getProfile(token)];
+  const { data } = await request(`${GRAPH(token)}/me/accounts`, {
+    params: { fields: `instagram_business_account{${IG_FIELDS}}`, limit: 100, access_token: token },
+  });
+  const accounts = (data.data || []).map((pg) => pg.instagram_business_account).filter(Boolean);
+  if (accounts.length) return accounts.map((a) => ({ ...a, user_id: a.id, account_type: 'BUSINESS' }));
+  // Logged in with Instagram (no Facebook Page): the token itself belongs to the IG account.
+  try {
+    const { data: me } = await request(`${GRAPH(token)}/me`, { params: { fields: IG_FIELDS, access_token: token } });
+    if (me?.username) return [{ ...me, user_id: me.id, account_type: 'BUSINESS' }];
+  } catch { /* fall through */ }
+  return [];
+}
+
+export async function getProfile(token, igUserId = null) {
+  if (isFbToken(token)) {
+    if (!igUserId) return (await getProfiles(token))[0];
+    const { data } = await request(`${GRAPH(token)}/${igUserId}`, { params: { fields: IG_FIELDS, access_token: token } });
+    return { ...data, user_id: data.id, account_type: 'BUSINESS' };
+  }
+  const { data } = await request(`${GRAPH(token)}/me`, {
     params: {
       fields: 'user_id,username,name,account_type,profile_picture_url,followers_count,follows_count,media_count',
       access_token: token,
@@ -99,22 +140,22 @@ export async function getProfile(token) {
 }
 
 export const createContainer = (igUserId, token, fields) =>
-  request(`${GRAPH()}/${igUserId}/media`, { method: 'POST', params: { ...fields, access_token: token } });
+  request(`${GRAPH(token)}/${igUserId}/media`, { method: 'POST', params: { ...fields, access_token: token } });
 
 export const getContainerStatus = (containerId, token) =>
-  request(`${GRAPH()}/${containerId}`, { params: { fields: 'status_code,status', access_token: token } });
+  request(`${GRAPH(token)}/${containerId}`, { params: { fields: 'status_code,status', access_token: token } });
 
 export const publishContainer = (igUserId, token, creationId) =>
-  request(`${GRAPH()}/${igUserId}/media_publish`, { method: 'POST', params: { creation_id: creationId, access_token: token } });
+  request(`${GRAPH(token)}/${igUserId}/media_publish`, { method: 'POST', params: { creation_id: creationId, access_token: token } });
 
 export const getMedia = (mediaId, token, fields = 'id,permalink,media_type,timestamp,like_count,comments_count') =>
-  request(`${GRAPH()}/${mediaId}`, { params: { fields, access_token: token } });
+  request(`${GRAPH(token)}/${mediaId}`, { params: { fields, access_token: token } });
 
 export const postComment = (mediaId, token, message) =>
-  request(`${GRAPH()}/${mediaId}/comments`, { method: 'POST', params: { message, access_token: token } });
+  request(`${GRAPH(token)}/${mediaId}/comments`, { method: 'POST', params: { message, access_token: token } });
 
 export const getPublishingLimit = (igUserId, token) =>
-  request(`${GRAPH()}/${igUserId}/content_publishing_limit`, { params: { fields: 'config,quota_usage', access_token: token } });
+  request(`${GRAPH(token)}/${igUserId}/content_publishing_limit`, { params: { fields: 'config,quota_usage', access_token: token } });
 
 export const getMediaInsights = (mediaId, token, metrics) =>
-  request(`${GRAPH()}/${mediaId}/insights`, { params: { metric: metrics.join(','), access_token: token } });
+  request(`${GRAPH(token)}/${mediaId}/insights`, { params: { metric: metrics.join(','), access_token: token } });

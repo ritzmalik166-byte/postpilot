@@ -37,6 +37,8 @@ const schema = z.object({
 
   INSTAGRAM_APP_ID: z.string().optional(),
   INSTAGRAM_APP_SECRET: z.string().optional(),
+  // Facebook Login for Business configuration (Meta app -> Instagram API -> API setup with Unified login)
+  INSTAGRAM_CONFIG_ID: z.string().optional(),
   INSTAGRAM_REDIRECT_URI: z.string().default('http://localhost:3100/api/accounts/instagram/callback'),
   INSTAGRAM_API_VERSION: z.string().default('v23.0'),
   INSTAGRAM_SIMULATOR: bool(false),
@@ -90,5 +92,5 @@ if (isProd && (!env.OTP_SECRET || env.OTP_SECRET.length < 16)) {
 
 export const smsConfigured = Boolean(env.SMS_API_URL && env.SMS_API_KEY && env.SMS_SENDER_ID);
 export const adminEmails = new Set(env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean));
-export const instagramConfigured = Boolean(env.INSTAGRAM_APP_ID && env.INSTAGRAM_APP_SECRET);
+export const instagramConfigured = Boolean(env.INSTAGRAM_APP_ID && env.INSTAGRAM_APP_SECRET && env.INSTAGRAM_CONFIG_ID);
 export const googleConfigured = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
