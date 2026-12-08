@@ -206,6 +206,11 @@ export default function Landing() {
       <footer className="border-t py-8">
         <div className="container flex flex-col items-center justify-between gap-4 text-sm text-muted-foreground sm:flex-row">
           <Logo />
+          <div className="flex gap-5">
+            <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
+            <Link href="/terms" className="hover:text-foreground">Terms</Link>
+            <Link href="/data-deletion" className="hover:text-foreground">Data deletion</Link>
+          </div>
           <p>© {new Date().getFullYear()} PostPilot. Instagram is a trademark of Meta Platforms, Inc.</p>
         </div>
       </footer>
