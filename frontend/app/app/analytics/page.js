@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
-import { BarChart3, Users, Eye, Heart, Send, Sparkles, ExternalLink } from 'lucide-react';
+import { BarChart3, Users, Eye, Heart, Send, Sparkles, ExternalLink, MessageCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession, useAccounts } from '@/lib/session';
 import { fmt, WEEKDAY_NAMES } from '@/lib/time';
@@ -68,7 +68,7 @@ export default function AnalyticsPage() {
   const byType = data?.byType.map((t) => ({ type: POST_TYPES[t.type]?.label || t.type, rate: t.reach ? t.engagement / t.reach : 0, posts: t.posts })) || [];
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <PageHeader title="Analytics" description="Performance of posts published through PostPilot. Updated every 6 hours."
         actions={<>
           {accounts?.length > 1 && <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-64">{accounts.map((a) => <option key={a.id} value={a.id}>{a.platform === 'instagram' ? '@' : ''}{a.platform === 'linkedin' ? a.display_name || a.username : a.username} · {{ youtube: 'YouTube', linkedin: 'LinkedIn' }[a.platform] || 'Instagram'}</option>)}</Select>}
@@ -86,7 +86,7 @@ export default function AnalyticsPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader><CardTitle>Followers</CardTitle><CardDescription>Daily snapshot. History builds up from the day the account was connected.</CardDescription></CardHeader>
           <CardContent className="h-72">
@@ -128,19 +128,24 @@ export default function AnalyticsPage() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader><CardTitle>Top posts</CardTitle><CardDescription>Ranked by total engagement.</CardDescription></CardHeader>
           <CardContent className="divide-y">
             {data?.topPosts.map((p) => (
               <div key={p.id} className="flex items-center gap-3 py-3">
-                <Thumb url={p.thumb} kind={p.thumb_kind} type={p.post_type} className="size-12" />
+                <Thumb url={p.thumb} kind={p.thumb_kind} type={p.post_type} className="size-12 shrink-0 rounded-lg" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm">{p.caption || <span className="italic text-muted-foreground">No caption</span>}</p>
-                  <p className="text-xs text-muted-foreground">{fmt(p.published_at, tz, { day: 'numeric', month: 'short' })} · {compact(p.metrics.reach)} reach · {compact(p.metrics.likes)} likes · {compact(p.metrics.comments)} comments</p>
+                  <p className="line-clamp-1 break-all text-sm font-medium">{p.caption || <span className="italic text-muted-foreground">No caption</span>}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span>{fmt(p.published_at, tz, { day: 'numeric', month: 'short' })}</span>
+                    <span className="flex items-center gap-1"><Eye className="size-3.5" />{p.metrics.reach != null ? compact(p.metrics.reach) : '–'}</span>
+                    <span className="flex items-center gap-1"><Heart className="size-3.5" />{p.metrics.likes != null ? compact(p.metrics.likes) : '–'}</span>
+                    <span className="flex items-center gap-1"><MessageCircle className="size-3.5" />{p.metrics.comments != null ? compact(p.metrics.comments) : '–'}</span>
+                  </div>
                 </div>
-                <Badge tone="primary" className="tabular-nums">{pct(p.engagementRate)}</Badge>
-                {p.permalink && <a href={p.permalink} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground" aria-label="Open on Instagram"><ExternalLink className="size-4" /></a>}
+                {p.engagementRate != null && <Badge tone="primary" className="shrink-0 tabular-nums">{pct(p.engagementRate)}</Badge>}
+                {p.permalink && <a href={p.permalink} target="_blank" rel="noreferrer" className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Open post"><ExternalLink className="size-4" /></a>}
               </div>
             ))}
             {data && !data.topPosts.length && <p className="py-6 text-center text-sm text-muted-foreground">Publish a few posts to see what performs best.</p>}
@@ -153,12 +158,12 @@ export default function AnalyticsPage() {
             <CardDescription>{best?.source === 'your-data' ? `Learned from ${best.sampleSize} of your posts` : 'Industry averages until you have 8+ published posts'} · {tz.replace('_', ' ')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <ol className="space-y-2">
+            <ol className="divide-y">
               {best?.slots.map((s, i) => (
-                <li key={`${s.weekday}-${s.hour}`} className="flex items-center gap-3 text-sm">
-                  <span className="grid size-6 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{i + 1}</span>
-                  <span className="w-12 font-medium">{WEEKDAY_NAMES[s.weekday]}</span>
-                  <span className="tabular-nums">{new Date(Date.UTC(2000, 0, 1, s.hour)).toLocaleTimeString('en-IN', { hour: 'numeric', timeZone: 'UTC' })}</span>
+                <li key={`${s.weekday}-${s.hour}`} className="flex items-center gap-3 py-2.5 text-sm">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{i + 1}</span>
+                  <span className="w-10 shrink-0 font-medium">{WEEKDAY_NAMES[s.weekday]}</span>
+                  <span className="whitespace-nowrap rounded-md bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">{new Date(Date.UTC(2000, 0, 1, s.hour)).toLocaleTimeString('en-IN', { hour: 'numeric', timeZone: 'UTC' })}</span>
                   {s.score != null && <span className="ml-auto text-xs text-muted-foreground">{pct(s.score)} avg · {s.posts} posts</span>}
                 </li>
               ))}

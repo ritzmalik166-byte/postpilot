@@ -3,7 +3,7 @@ import {
   CalendarClock, LayoutGrid, ScrollText, BarChart3, Users, Timer, ShieldCheck, Sparkles, Check, ArrowRight, Images, Film,
   MessageSquare, RefreshCw, IndianRupee,
 } from 'lucide-react';
-import { Logo, PlatformIcon } from '@/components/brand';
+import { Logo, PlatformIcon, BrandLogo, PLATFORM_NAMES } from '@/components/brand';
 import { Button } from '@/components/ui';
 import { SignedInRedirect } from '@/components/SignedInRedirect';
 
@@ -151,7 +151,8 @@ export default function Landing() {
           <div className="grid grid-cols-3 gap-3">
             {[['instagram', 'Live'], ['facebook', 'Soon'], ['linkedin', 'Live'], ['youtube', 'Live'], ['threads', 'Soon'], ['tiktok', 'Soon'], ['x', 'Soon'], ['pinterest', 'Soon'], ['gbp', 'Soon']].map(([p, s]) => (
               <div key={p} className={`flex flex-col items-center gap-2 rounded-2xl border bg-card p-5 ${s === 'Live' ? 'ring-2 ring-primary' : ''}`}>
-                <PlatformIcon platform={p} size="lg" className={s === 'Live' ? '' : 'opacity-70'} />
+                <BrandLogo platform={p} className={s === 'Live' ? '' : 'opacity-60 grayscale-[30%]'} />
+                <span className="text-sm font-semibold">{PLATFORM_NAMES[p]}</span>
                 <span className={`text-xs font-medium ${s === 'Live' ? 'text-primary' : 'text-muted-foreground'}`}>{s === 'Live' ? 'Live now' : 'Coming soon'}</span>
               </div>
             ))}

@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, CheckCircle2, Eye, AlertTriangle, PenSquare, ArrowRight, Link2, Rocket } from 'lucide-react';
+import { CalendarDays, CalendarClock, CheckCircle2, Eye, AlertTriangle, PenSquare, ArrowRight, Link2, Rocket } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession, useAccounts } from '@/lib/session';
 import { fmtDateTime, relative } from '@/lib/time';
 import { compact, cn } from '@/lib/utils';
-import { Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle, Skeleton, Kpi } from '@/components/ui';
+import { Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@/components/ui';
 import { PlatformIcon } from '@/components/brand';
 import { Thumb, Countdown } from '@/components/app/bits';
 import { PostDetail } from '@/components/app/PostDetail';
@@ -35,20 +35,16 @@ export default function Dashboard() {
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   return (
-    <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-2xl bg-navy-gradient px-6 py-6 text-white shadow-lift sm:px-8">
-        <div className="absolute -right-16 -top-24 size-72 rounded-full bg-fuchsia-400/20 blur-3xl" />
-        <div className="absolute inset-0 grid-bg opacity-[0.07]" />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium text-fuchsia-200">{workspace.name}</p>
-            <h1 className="mt-1 text-2xl font-extrabold sm:text-[26px]">{greeting}, {user.name.split(' ')[0]}</h1>
-            <p className="mt-1 text-sm text-white/70">{accounts?.length ? `${accounts.length} connected profile${accounts.length === 1 ? '' : 's'} · ${data?.scheduledNext7Days ?? '…'} posts lined up this week` : 'Connect a profile to start planning.'}</p>
-          </div>
-          <div className="flex gap-2">
-            <Button asChild variant="outline" className="border-white/20 bg-white/10 text-white shadow-none hover:bg-white/20"><Link href="/app/calendar">Open planner</Link></Button>
-            <Button asChild className="bg-white text-navy-900 shadow-none hover:bg-white/90"><Link href="/app/compose"><PenSquare />Create post</Link></Button>
-          </div>
+    <div className="mx-auto min-w-0 max-w-[1400px] space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{workspace.name} · {fmtDateTime(new Date().toISOString(), tz).split(',')[0]}</p>
+          <h1 className="mt-1 truncate text-2xl font-extrabold tracking-tight">{greeting}, {user.name.split(' ')[0]}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">{accounts?.length ? `${accounts.length} connected profile${accounts.length === 1 ? '' : 's'} · ${data?.scheduledNext7Days ?? '…'} posts lined up this week` : 'Connect a profile to start planning.'}</p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button asChild variant="outline"><Link href="/app/calendar"><CalendarDays />Planner</Link></Button>
+          <Button asChild variant="brand"><Link href="/app/compose"><PenSquare />Create post</Link></Button>
         </div>
       </div>
 
@@ -63,16 +59,29 @@ export default function Dashboard() {
         </Card>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Link href="/app/posts"><Kpi icon={CalendarClock} color="blue" label="Scheduled · next 7 days" value={data?.scheduledNext7Days} loading={isLoading} hint="Posts waiting on the timer" className="transition hover:border-primary/40" /></Link>
-        <Link href="/app/posts?status=published,partially_published"><Kpi icon={CheckCircle2} color="green" label="Published · last 30 days" value={data?.publishedLast30Days} loading={isLoading} hint="Across every profile" className="transition hover:border-primary/40" /></Link>
-        <Link href="/app/analytics"><Kpi icon={Eye} color="sky" label="Reach · last 30 days" value={data ? compact(data.reachLast30Days) : null} loading={isLoading} hint="Accounts reached by your posts" className="transition hover:border-primary/40" /></Link>
-        <Link href="/app/posts?status=failed"><Kpi icon={AlertTriangle} color={data?.failedLast7Days ? 'red' : 'slate'} label="Failed · last 7 days" value={data?.failedLast7Days} loading={isLoading} hint={data?.failedLast7Days ? 'Open to see why and retry' : 'Everything went out'} className="transition hover:border-primary/40" /></Link>
-      </div>
+      <Card className="grid grid-cols-2 divide-border overflow-hidden p-0 xl:grid-cols-4 xl:divide-x [&>*]:border-border max-xl:[&>*:nth-child(odd)]:border-r max-xl:[&>*:nth-child(-n+2)]:border-b">
+        {[
+          { href: '/app/posts', icon: CalendarClock, tone: 'text-violet-600 bg-violet-500/10', bar: 'bg-violet-500', label: 'Scheduled', period: 'Next 7 days', value: data?.scheduledNext7Days, hint: 'Posts waiting on the timer' },
+          { href: '/app/posts?status=published,partially_published', icon: CheckCircle2, tone: 'text-emerald-600 bg-emerald-500/10', bar: 'bg-emerald-500', label: 'Published', period: 'Last 30 days', value: data?.publishedLast30Days, hint: 'Across every profile' },
+          { href: '/app/analytics', icon: Eye, tone: 'text-sky-600 bg-sky-500/10', bar: 'bg-sky-500', label: 'Reach', period: 'Last 30 days', value: data ? compact(data.reachLast30Days) : null, hint: 'Accounts reached by your posts' },
+          { href: '/app/posts?status=failed', icon: AlertTriangle, tone: data?.failedLast7Days ? 'text-rose-600 bg-rose-500/10' : 'text-slate-500 bg-slate-500/10', bar: data?.failedLast7Days ? 'bg-rose-500' : 'bg-slate-300', label: 'Failed', period: 'Last 7 days', value: data?.failedLast7Days, hint: data?.failedLast7Days ? 'Open to see why and retry' : 'Everything went out' },
+        ].map((k) => (
+          <Link key={k.label} href={k.href} className="group relative p-5 transition hover:bg-muted/40">
+            <span className={cn('absolute inset-x-0 top-0 h-0.5 opacity-0 transition group-hover:opacity-100', k.bar)} />
+            <div className="flex items-center gap-2.5">
+              <span className={cn('grid size-8 place-items-center rounded-lg [&_svg]:size-4', k.tone)}><k.icon /></span>
+              <span className="text-sm font-semibold">{k.label}</span>
+              <span className="ml-auto text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{k.period}</span>
+            </div>
+            {isLoading ? <Skeleton className="mt-4 h-9 w-20" /> : <div className="mt-3 font-display text-4xl font-extrabold tabular-nums leading-none">{k.value ?? 0}</div>}
+            <p className="mt-2 text-xs text-muted-foreground">{k.hint}</p>
+          </Link>
+        ))}
+      </Card>
 
       {accounts?.some((a) => a.platform === 'instagram') && <InstagramInsights accounts={accounts} tz={tz} />}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader className="flex-row items-center justify-between">
             <div><CardTitle>Up next</CardTitle><p className="mt-0.5 text-xs text-muted-foreground">The next posts on the timer</p></div>
@@ -121,7 +130,7 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader className="flex-row items-center justify-between"><CardTitle>Connected profiles</CardTitle><Link href="/app/accounts" className="text-sm font-semibold text-primary hover:underline">Manage</Link></CardHeader>
           <CardContent className="space-y-3">

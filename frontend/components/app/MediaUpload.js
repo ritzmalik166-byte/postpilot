@@ -61,24 +61,19 @@ function UploadProgress({ progress: p }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   const elapsed = (now - p.started) / 1000;
+  const detail = processing
+    ? `Optimising · ${fmtSecs(elapsed)}`
+    : p.eta != null ? `${fmtBytes(p.loaded)} / ${fmtBytes(p.total)} · ${fmtSecs(p.eta)} left` : `${fmtBytes(p.loaded)} / ${fmtBytes(p.total)}`;
   return (
-    <div className="w-full max-w-sm space-y-2" role="status" aria-live="polite">
-      <div className="flex items-center justify-between gap-3 text-sm">
-        <span className="truncate font-medium">
-          {processing ? 'Processing…' : `Uploading ${p.files > 1 ? `${p.files} files` : p.name}`}
-        </span>
-        <span className="shrink-0 font-semibold tabular-nums">{p.pct}%</span>
+    <div className="w-full min-w-0 space-y-1.5" role="status" aria-live="polite">
+      <div className="flex min-w-0 items-center gap-3 text-xs">
+        <span className="min-w-0 flex-1 truncate text-left font-medium">{processing ? 'Processing…' : `Uploading ${p.files > 1 ? `${p.files} files` : p.name}`}</span>
+        <span className="hidden shrink-0 tabular-nums text-muted-foreground sm:inline">{detail}</span>
+        <span className="w-9 shrink-0 text-right font-semibold tabular-nums">{p.pct}%</span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.pct}>
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.pct}>
         <div className={cn('h-full rounded-full bg-brand-gradient transition-[width] duration-200 ease-out', processing && 'animate-pulse')} style={{ width: `${p.pct}%` }} />
       </div>
-      <p className="text-xs tabular-nums text-muted-foreground">
-        {processing
-          ? `${fmtBytes(p.total)} sent · saving and optimising for Instagram · ${fmtSecs(elapsed)}`
-          : p.loaded === 0
-            ? `Starting upload of ${fmtBytes(p.total)} · ${fmtSecs(elapsed)}`
-            : `${fmtBytes(p.loaded)} of ${fmtBytes(p.total)}${p.speed ? ` · ${fmtBytes(p.speed)}/s` : ''}${p.eta != null ? ` · about ${fmtSecs(p.eta)} left` : ''} · ${fmtSecs(elapsed)} elapsed`}
-      </p>
     </div>
   );
 }
@@ -92,13 +87,13 @@ export function DropArea({ onFiles, uploading, progress, compact, className }) {
   });
   return (
     <div {...getRootProps()} className={cn(
-      'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-center transition-colors',
+      'flex min-w-0 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed text-center transition-colors',
       compact ? 'px-4 py-6' : 'px-6 py-12',
       isDragActive ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50 hover:bg-muted/50',
       className
     )}>
       <input {...getInputProps()} />
-      <div className="rounded-full bg-accent p-2.5 text-accent-foreground"><UploadCloud className={cn('size-5', uploading && 'animate-bounce')} /></div>
+      {!(uploading && progress) && <div className="rounded-full bg-accent p-2.5 text-accent-foreground"><UploadCloud className="size-5" /></div>}
       {uploading && progress
         ? <UploadProgress progress={progress} />
         : <p className="text-sm font-medium">{uploading ? 'Uploading…' : isDragActive ? 'Drop to upload' : 'Drag files here or click to browse'}</p>}
