@@ -1,5 +1,6 @@
 import { instagramAdapter } from '../integrations/instagram/instagram.adapter.js';
 import { youtubeAdapter } from '../integrations/google/youtube.adapter.js';
+import { linkedinAdapter } from '../integrations/linkedin/linkedin.adapter.js';
 
 /**
  * Every network the product will support. Phase 1 ships Instagram and YouTube; the rest show as "coming soon".
@@ -9,8 +10,8 @@ import { youtubeAdapter } from '../integrations/google/youtube.adapter.js';
 export const PLATFORMS = [
   { id: 'instagram', name: 'Instagram', available: true, postTypes: ['feed', 'carousel', 'reel', 'story'], captionLimit: 2200 },
   { id: 'youtube', name: 'YouTube', available: true, postTypes: ['video'], captionLimit: 5000, driveImport: true },
+  { id: 'linkedin', name: 'LinkedIn', available: true, postTypes: ['feed', 'carousel'], captionLimit: 3000 },
   { id: 'facebook', name: 'Facebook Pages', available: false, eta: 'Phase 2' },
-  { id: 'linkedin', name: 'LinkedIn', available: false, eta: 'Phase 2' },
   { id: 'threads', name: 'Threads', available: false, eta: 'Phase 2' },
   { id: 'x', name: 'X (Twitter)', available: false, eta: 'Phase 3' },
   { id: 'tiktok', name: 'TikTok', available: false, eta: 'Phase 3' },
@@ -18,7 +19,7 @@ export const PLATFORMS = [
   { id: 'gbp', name: 'Google Business Profile', available: false, eta: 'Phase 3' },
 ];
 
-const ADAPTERS = { instagram: instagramAdapter, youtube: youtubeAdapter };
+const ADAPTERS = { instagram: instagramAdapter, youtube: youtubeAdapter, linkedin: linkedinAdapter };
 
 export function getAdapter(platform) {
   const adapter = ADAPTERS[platform];

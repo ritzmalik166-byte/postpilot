@@ -87,6 +87,7 @@ export async function checkPost(wsId, body, { strict }) {
   if (accounts.length !== body.accountIds.length) throw badRequest('Some accounts were not found');
   const platforms = [...new Set(accounts.map((a) => a.platform))];
   if (platforms.includes('youtube') && platforms.length > 1) throw new HttpError(422, 'YouTube videos are posted on their own. Create a separate post for Instagram.', { problems: ['YouTube videos are posted on their own. Create a separate post for Instagram.'] });
+  if (platforms.includes('linkedin') && platforms.length > 1) throw new HttpError(422, 'LinkedIn posts are created on their own. Create a separate post for the other network.', { problems: ['LinkedIn posts are created on their own. Create a separate post for the other network.'] });
   if (!strict) return { accounts, platforms };
 
   const problems = [];

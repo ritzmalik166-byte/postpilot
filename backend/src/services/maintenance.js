@@ -3,6 +3,7 @@ import { logger } from '../config/logger.js';
 import { encrypt, decrypt } from '../utils/crypto.js';
 import { getAdapter } from '../platforms/index.js';
 import { refreshToken } from '../integrations/instagram/instagram.api.js';
+import { getAccessToken as linkedinToken } from '../integrations/linkedin/linkedin.api.js';
 import { logActivity, notify } from './activity.js';
 
 /** Instagram long-lived tokens last 60 days; refresh any expiring within 10 days. */
@@ -24,6 +25,35 @@ async function refreshTokens() {
       await query(`UPDATE social_accounts SET status = 'expired', status_message = ? WHERE id = ?`, [err.message.slice(0, 500), a.id]);
       await notify(a.workspace_id, { level: 'warning', title: `Reconnect @${a.username}`, body: 'Its Instagram access could not be renewed.', link: '/app/accounts' });
       await logActivity({ workspaceId: a.workspace_id, category: 'account', action: 'account.token_expired', entityType: 'social_account', entityId: a.id, summary: `Token refresh failed for @${a.username}: ${err.message}` });
+    }
+  }
+}
+
+/**
+ * LinkedIn access tokens last 60 days. Apps with a refresh token renew them quietly;
+ * without one, the account is flagged when the token runs out so the team can reconnect.
+ */
+async function refreshLinkedInTokens() {
+  const rows = await query(
+    `SELECT * FROM social_accounts WHERE platform = 'linkedin' AND status = 'active' AND is_simulated = 0
+        AND token_expires_at < NOW(3) + INTERVAL 10 DAY`
+  );
+  for (const a of rows) {
+    const label = a.display_name || a.username;
+    if (!a.refresh_token_enc) {
+      if (new Date(a.token_expires_at) > new Date()) continue;
+      await query(`UPDATE social_accounts SET status = 'expired', status_message = 'LinkedIn sign-in expired after 60 days' WHERE id = ?`, [a.id]);
+      await notify(a.workspace_id, { level: 'warning', title: `Reconnect ${label} on LinkedIn`, body: 'Its 60-day LinkedIn sign-in has run out.', link: '/app/accounts' });
+      continue;
+    }
+    try {
+      a.token_expires_at = new Date(0); // force a refresh
+      await linkedinToken(a);
+      await logActivity({ workspaceId: a.workspace_id, category: 'account', action: 'account.token_refreshed', entityType: 'social_account', entityId: a.id, summary: `Access token renewed for LinkedIn ${label}` });
+    } catch (err) {
+      if (!err.tokenInvalid) { logger.warn({ err: err.message, accountId: a.id }, 'LinkedIn token refresh failed'); continue; }
+      await query(`UPDATE social_accounts SET status = 'expired', status_message = ? WHERE id = ?`, [err.message.slice(0, 500), a.id]);
+      await notify(a.workspace_id, { level: 'warning', title: `Reconnect ${label} on LinkedIn`, body: 'Its LinkedIn access could not be renewed.', link: '/app/accounts' });
     }
   }
 }
@@ -77,9 +107,11 @@ async function syncPostMetrics() {
 
 export async function runMaintenance() {
   await refreshTokens();
+  await refreshLinkedInTokens();
   await syncAccounts();
   await syncPostMetrics();
   await query('DELETE FROM oauth_states WHERE expires_at < NOW(3)');
+  await query('DELETE FROM oauth_pending WHERE expires_at < NOW(3)');
   await query('DELETE FROM sessions WHERE expires_at < NOW(3)');
   await query('DELETE FROM otp_challenges WHERE expires_at < NOW(3) - INTERVAL 1 DAY');
   await query('DELETE FROM sms_logs WHERE created_at < NOW(3) - INTERVAL 90 DAY');

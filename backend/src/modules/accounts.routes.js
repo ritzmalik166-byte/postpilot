@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { env, instagramConfigured, instagramLoginConfigured, googleConfigured } from '../config/env.js';
+import { env, instagramConfigured, instagramLoginConfigured, googleConfigured, linkedinConfigured } from '../config/env.js';
 import { query, one } from '../config/db.js';
 import { logger } from '../config/logger.js';
 import { requireWorkspace } from '../middleware/auth.js';
@@ -11,6 +11,7 @@ import { logActivity } from '../services/activity.js';
 import { syncAccount } from '../services/maintenance.js';
 import * as ig from '../integrations/instagram/instagram.api.js';
 import * as google from '../integrations/google/google.api.js';
+import * as linkedin from '../integrations/linkedin/linkedin.api.js';
 
 const router = Router();
 
@@ -21,7 +22,8 @@ router.get('/platforms', (_req, res) => {
   res.json({
     platforms: PLATFORMS.map((p) => (p.id === 'instagram'
       ? { ...p, configured: instagramConfigured || instagramLoginConfigured, facebookLogin: instagramConfigured, instagramLogin: instagramLoginConfigured, simulator: env.INSTAGRAM_SIMULATOR }
-      : p.id === 'youtube' ? { ...p, configured: googleConfigured, simulator: env.YOUTUBE_SIMULATOR } : p)),
+      : p.id === 'youtube' ? { ...p, configured: googleConfigured, simulator: env.YOUTUBE_SIMULATOR }
+        : p.id === 'linkedin' ? { ...p, configured: linkedinConfigured, simulator: env.LINKEDIN_SIMULATOR } : p)),
   });
 });
 
@@ -167,6 +169,102 @@ router.post('/accounts/youtube/simulate', requireWorkspace('admin'), ah(async (r
   );
   await syncAccount(await one('SELECT * FROM social_accounts WHERE id = ?', [r.insertId]));
   await logActivity({ workspaceId: req.workspace.id, userId: req.user.id, category: 'account', action: 'account.connected', entityType: 'social_account', entityId: r.insertId, summary: `Connected demo YouTube channel ${name}`, meta: { simulated: true }, req });
+  res.status(201).json({ account: await one(`SELECT ${PUBLIC_FIELDS} FROM social_accounts WHERE id = ?`, [r.insertId]) });
+}));
+
+// ---- LinkedIn (profile + Company Pages) -------------------------------------
+// One sign-in can cover several Pages. After LinkedIn redirects back, the person picks which to add.
+
+router.post('/accounts/linkedin/connect', requireWorkspace('admin'), ah(async (req, res) => {
+  if (!linkedinConfigured) throw badRequest('LinkedIn is not set up on this server yet. Add LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET to the API .env.');
+  const state = randomToken(32);
+  await query(
+    "INSERT INTO oauth_states (state, workspace_id, user_id, platform, expires_at) VALUES (?, ?, ?, 'linkedin', NOW(3) + INTERVAL 15 MINUTE)",
+    [state, req.workspace.id, req.user.id]
+  );
+  res.json({ url: linkedin.authorizeUrl(state) });
+}));
+
+router.get('/accounts/linkedin/callback', ah(async (req, res) => {
+  const back = (params) => res.redirect(`${env.APP_URL}/app/accounts?${new URLSearchParams(params)}`);
+  const { code, state, error, error_description: desc } = req.query;
+  const st = state ? await one("SELECT * FROM oauth_states WHERE state = ? AND platform = 'linkedin' AND expires_at > NOW(3)", [state]) : null;
+  if (!st || st.user_id !== req.user.id) return back({ error: 'The connection link expired. Please try again.' });
+  await query('DELETE FROM oauth_states WHERE state = ?', [state]);
+  if (error || !code) return back({ error: error === 'user_cancelled_authorize' ? 'LinkedIn access was not granted.' : String(desc || error || 'LinkedIn did not grant access.') });
+
+  try {
+    const t = await linkedin.exchangeCode(String(code));
+    const scopes = t.scope || linkedin.linkedinScopes().join(' ');
+    const { choices } = await linkedin.getChoices(t.access_token, scopes);
+    if (!choices.length) {
+      return back({ error: 'No LinkedIn Page or profile could be added. You must be an admin of the Company Page, and the LinkedIn app needs the Community Management API (for Pages) or Share on LinkedIn (for your profile).' });
+    }
+    const id = randomToken(32);
+    const payload = { token: t.access_token, expiresIn: t.expires_in, refreshToken: t.refresh_token || null, scopes, choices };
+    await query(
+      "INSERT INTO oauth_pending (id, workspace_id, user_id, platform, payload_enc, expires_at) VALUES (?, ?, ?, 'linkedin', ?, NOW(3) + INTERVAL 30 MINUTE)",
+      [id, st.workspace_id, req.user.id, encrypt(JSON.stringify(payload))]
+    );
+    return back({ linkedin_pick: id });
+  } catch (err) {
+    logger.warn({ err: err.message }, 'LinkedIn connect failed');
+    await logActivity({ workspaceId: st.workspace_id, userId: req.user.id, category: 'account', action: 'account.connect_failed', summary: `LinkedIn connection failed: ${err.message}`, req });
+    return back({ error: err.message });
+  }
+}));
+
+async function loadPending(req) {
+  const row = await one("SELECT * FROM oauth_pending WHERE id = ? AND platform = 'linkedin' AND workspace_id = ? AND user_id = ? AND expires_at > NOW(3)",
+    [req.params.key, req.workspace.id, req.user.id]);
+  if (!row) throw notFound('This LinkedIn sign-in has expired. Click Connect LinkedIn again.');
+  return { row, payload: JSON.parse(decrypt(row.payload_enc)) };
+}
+
+/** The Pages / profile from a finished sign-in, for the picker. Tokens are never sent to the browser. */
+router.get('/accounts/linkedin/pending/:key', requireWorkspace('admin'), ah(async (req, res) => {
+  const { payload } = await loadPending(req);
+  const existing = await query("SELECT external_id FROM social_accounts WHERE workspace_id = ? AND platform = 'linkedin' AND status <> 'revoked'", [req.workspace.id]);
+  const have = new Set(existing.map((e) => e.external_id));
+  res.json({ choices: payload.choices.map((c) => ({ key: c.key, type: c.type, name: c.name, avatar: c.avatar, followers: c.followers, connected: have.has(c.externalId) })) });
+}));
+
+router.post('/accounts/linkedin/pending/:key', requireWorkspace('admin'), ah(async (req, res) => {
+  const { keys } = parse(z.object({ keys: z.array(z.string().max(100)).min(1, 'Pick at least one Page or profile').max(100) }), req.body);
+  const { row, payload } = await loadPending(req);
+  const picked = payload.choices.filter((c) => keys.includes(c.key));
+  if (!picked.length) throw badRequest('Pick at least one Page or profile');
+  for (const c of picked) {
+    const r = await query(
+      `INSERT INTO social_accounts (workspace_id, platform, external_id, username, display_name, avatar_url, account_type,
+          access_token_enc, refresh_token_enc, token_expires_at, scopes, status, followers_count, last_synced_at, connected_by)
+       VALUES (?, 'linkedin', ?, ?, ?, ?, ?, ?, ?, NOW(3) + INTERVAL ? SECOND, ?, 'active', ?, NOW(3), ?)
+       ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), username = VALUES(username), display_name = VALUES(display_name),
+          avatar_url = COALESCE(VALUES(avatar_url), avatar_url), account_type = VALUES(account_type), access_token_enc = VALUES(access_token_enc),
+          refresh_token_enc = COALESCE(VALUES(refresh_token_enc), refresh_token_enc), token_expires_at = VALUES(token_expires_at),
+          scopes = VALUES(scopes), status = 'active', status_message = NULL,
+          followers_count = COALESCE(VALUES(followers_count), followers_count), last_synced_at = NOW(3), connected_by = VALUES(connected_by)`,
+      [req.workspace.id, c.externalId, String(c.username).slice(0, 120), String(c.name).slice(0, 190), c.avatar, c.type,
+        encrypt(payload.token), payload.refreshToken ? encrypt(payload.refreshToken) : null, payload.expiresIn || 5184000,
+        String(payload.scopes).slice(0, 500), c.followers, req.user.id]
+    );
+    await logActivity({ workspaceId: req.workspace.id, userId: req.user.id, category: 'account', action: 'account.connected', entityType: 'social_account', entityId: r.insertId, summary: `Connected LinkedIn ${c.type === 'PAGE' ? 'Page' : 'profile'} ${c.name}`, req });
+  }
+  await query('DELETE FROM oauth_pending WHERE id = ?', [row.id]);
+  res.json({ added: picked.map((c) => c.name) });
+}));
+
+router.post('/accounts/linkedin/simulate', requireWorkspace('admin'), ah(async (req, res) => {
+  if (!env.LINKEDIN_SIMULATOR) throw badRequest('The LinkedIn simulator is turned off on this server.');
+  const { name } = parse(z.object({ name: z.string().trim().min(2).max(60).default('Demo Company') }), req.body);
+  const r = await query(
+    `INSERT INTO social_accounts (workspace_id, platform, external_id, username, display_name, account_type, status, is_simulated,
+        followers_count, media_count, token_expires_at, last_synced_at, connected_by)
+     VALUES (?, 'linkedin', ?, ?, ?, 'PAGE', 'active', 1, ?, 0, NOW(3) + INTERVAL 3650 DAY, NOW(3), ?)
+     ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), status = 'active'`,
+    [req.workspace.id, `org:sim_${name.toLowerCase().replace(/\W+/g, '_')}`, name, name, 800 + Math.floor(Math.random() * 400), req.user.id]
+  );
+  await logActivity({ workspaceId: req.workspace.id, userId: req.user.id, category: 'account', action: 'account.connected', entityType: 'social_account', entityId: r.insertId, summary: `Connected demo LinkedIn Page ${name}`, meta: { simulated: true }, req });
   res.status(201).json({ account: await one(`SELECT ${PUBLIC_FIELDS} FROM social_accounts WHERE id = ?`, [r.insertId]) });
 }));
 

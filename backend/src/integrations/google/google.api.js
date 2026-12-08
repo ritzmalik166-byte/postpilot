@@ -60,7 +60,7 @@ export function authorizeUrl(state) {
   const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   u.search = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID, redirect_uri: env.GOOGLE_REDIRECT_URI, response_type: 'code',
-    scope: GOOGLE_SCOPES.join(' '), access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state,
+    scope: GOOGLE_SCOPES.join(' '), access_type: 'offline', prompt: 'select_account consent', include_granted_scopes: 'true', state,
   }).toString();
   return u.toString();
 }

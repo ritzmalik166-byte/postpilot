@@ -53,6 +53,15 @@ const schema = z.object({
   YOUTUBE_SIMULATOR: bool(false),
   DRIVE_SCAN_MINUTES: int(10),
 
+  // LinkedIn app (linkedin.com/developers): Company Pages need the Community Management API product.
+  LINKEDIN_CLIENT_ID: z.string().optional(),
+  LINKEDIN_CLIENT_SECRET: z.string().optional(),
+  LINKEDIN_REDIRECT_URI: z.string().default('http://localhost:3100/api/accounts/linkedin/callback'),
+  // Space-separated. Must match the products enabled on the LinkedIn app (see docs/YouTube-LinkedIn-Setup.md).
+  LINKEDIN_SCOPES: z.string().default('r_basicprofile w_member_social rw_organization_admin w_organization_social r_organization_social'),
+  LINKEDIN_API_VERSION: z.string().default('202610'),
+  LINKEDIN_SIMULATOR: bool(false),
+
   // Public base URL of this API, used to build ChatGPT connector links ({PUBLIC_API_URL}/mcp/<key>)
   PUBLIC_API_URL: z.string().default('http://localhost:4100'),
   MCP_MAX_DOWNLOAD_MB: int(50),
@@ -79,8 +88,8 @@ if (!parsed.success) {
 export const env = parsed.data;
 export const isProd = env.NODE_ENV === 'production';
 
-if (isProd && (env.INSTAGRAM_SIMULATOR || env.YOUTUBE_SIMULATOR)) {
-  console.error('INSTAGRAM_SIMULATOR and YOUTUBE_SIMULATOR must be false in production.');
+if (isProd && (env.INSTAGRAM_SIMULATOR || env.YOUTUBE_SIMULATOR || env.LINKEDIN_SIMULATOR)) {
+  console.error('INSTAGRAM_SIMULATOR, YOUTUBE_SIMULATOR and LINKEDIN_SIMULATOR must be false in production.');
   process.exit(1);
 }
 
@@ -98,3 +107,4 @@ export const adminEmails = new Set(env.ADMIN_EMAILS.split(',').map((e) => e.trim
 export const instagramConfigured = Boolean(env.INSTAGRAM_APP_ID && env.INSTAGRAM_APP_SECRET && env.INSTAGRAM_CONFIG_ID);
 export const instagramLoginConfigured = Boolean(env.INSTAGRAM_LOGIN_APP_ID && env.INSTAGRAM_LOGIN_APP_SECRET);
 export const googleConfigured = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+export const linkedinConfigured = Boolean(env.LINKEDIN_CLIENT_ID && env.LINKEDIN_CLIENT_SECRET);

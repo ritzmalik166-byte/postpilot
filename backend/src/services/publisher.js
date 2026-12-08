@@ -113,7 +113,7 @@ async function publishTarget(post, t, media) {
 
     if (err.tokenInvalid) {
       await query(`UPDATE social_accounts SET status = 'expired', status_message = ? WHERE id = ?`, [err.message.slice(0, 500), t.social_account_id]);
-      await notify(post.workspace_id, { level: 'error', title: `@${t.username} was disconnected`, body: 'Instagram rejected the access token. Reconnect the account.', link: '/app/accounts' });
+      await notify(post.workspace_id, { level: 'error', title: `@${t.username} was disconnected`, body: `${{ instagram: 'Instagram', youtube: 'Google', linkedin: 'LinkedIn' }[t.platform] || 'The network'} rejected the access token. Reconnect the account.`, link: '/app/accounts' });
     }
 
     const retry = err.retryable && attempt < env.PUBLISH_MAX_ATTEMPTS;
