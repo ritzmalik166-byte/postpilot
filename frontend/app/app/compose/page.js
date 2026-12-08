@@ -19,6 +19,8 @@ import { PlatformIcon } from '@/components/brand';
 import { InstagramPreview } from '@/components/app/InstagramPreview';
 import { YouTubePreview } from '@/components/app/YouTubePreview';
 import { ytProblems, YT_TITLE_LIMIT } from '@/lib/youtube';
+import { liProblems, liPostType, LI_TEXT_LIMIT } from '@/lib/linkedin';
+import { LinkedInPreview } from '@/components/app/LinkedInPreview';
 import { MediaPicker, DropArea, useUpload } from '@/components/app/MediaUpload';
 import { useNow, MediaView } from '@/components/app/bits';
 import { countdown } from '@/lib/time';
@@ -29,7 +31,7 @@ const TYPES = [
   { value: 'reel', label: 'Reel', icon: <Film /> },
   { value: 'story', label: 'Story', icon: <CircleDashed /> },
 ];
-const SOON = ['facebook', 'linkedin', 'threads', 'tiktok', 'x'];
+const SOON = ['facebook', 'threads', 'tiktok', 'x'];
 const DEFAULT_YT = { privacy: 'public', tags: [], categoryId: '22', madeForKids: false };
 
 function useBestTimes(tz) {
@@ -82,6 +84,8 @@ function Composer() {
   // A post goes to one network type: Instagram accounts together, or one YouTube channel.
   const mode = active.find((a) => accountIds.includes(a.id))?.platform || 'instagram';
   const youtube = mode === 'youtube';
+  const linkedin = mode === 'linkedin';
+  const NET = { instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn' };
   const toggleAccount = (a) => setAccountIds((ids) => {
     if (ids.includes(a.id)) return ids.filter((x) => x !== a.id);
     const current = active.find((x) => ids.includes(x.id))?.platform;
@@ -129,7 +133,7 @@ function Composer() {
 
   const upload = useUpload((m) => setMedia((cur) => [...cur, ...m].slice(0, 10)));
 
-  const problems = youtube ? ytProblems({ title, caption, media }) : igProblems({ postType, caption, firstComment: withComment ? firstComment : '', media });
+  const problems = youtube ? ytProblems({ title, caption, media }) : linkedin ? liProblems({ caption, media }) : igProblems({ postType, caption, firstComment: withComment ? firstComment : '', media });
   if (!accountIds.length) problems.unshift('Choose an account to post to.');
   const scheduledAt = date && time ? zonedToUtc(date, time, tz) : null;
   if (when === 'schedule' && scheduledAt && scheduledAt.getTime() < now - 30_000) problems.push('That time has already passed.');
@@ -140,8 +144,8 @@ function Composer() {
     mutationFn: (action) => api(editId ? `/posts/${editId}` : '/posts', {
       method: editId ? 'PUT' : 'POST',
       body: {
-        action, postType: youtube ? 'video' : postType, caption, accountIds, mediaIds: media.map((m) => m.id), timezone: tz,
-        firstComment: !youtube && withComment && firstComment.trim() ? firstComment : null,
+        action, postType: youtube ? 'video' : linkedin ? liPostType(media) : postType, caption, accountIds, mediaIds: media.map((m) => m.id), timezone: tz,
+        firstComment: !youtube && !linkedin && withComment && firstComment.trim() ? firstComment : null,
         title: youtube ? title : null, options: youtube ? { ...ytOptions, tags: ytTags } : null,
         scheduledAt: action === 'publish_now' ? null : scheduledAt?.toISOString() ?? null,
       },
@@ -187,7 +191,7 @@ function Composer() {
                     <button key={a.id} type="button" onClick={() => toggleAccount(a)}
                       className={cn('flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm transition', on ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'opacity-60 hover:opacity-100')}>
                       <span className="relative"><Avatar src={a.avatar_url} name={a.username} className="size-7" /><PlatformIcon platform={a.platform} size="sm" className="absolute -bottom-1 -right-1 size-3.5 rounded-full ring-2 ring-card" /></span>
-                      {a.platform === 'instagram' ? '@' : ''}{a.username}{a.is_simulated ? <Badge tone="outline">demo</Badge> : null}
+                      {a.platform === 'instagram' ? '@' : ''}{a.platform === 'linkedin' ? a.display_name || a.username : a.username}{a.is_simulated ? <Badge tone="outline">demo</Badge> : null}
                     </button>
                   );
                 })}
@@ -205,7 +209,9 @@ function Composer() {
           <Card className="space-y-4 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-semibold">Content</h2>
-              {youtube ? <Badge tone="outline"><Film />YouTube video · one file</Badge> : <Segmented value={postType} onChange={setPostType} options={TYPES} />}
+              {youtube ? <Badge tone="outline"><Film />YouTube video · one file</Badge>
+                : linkedin ? <Badge tone="outline"><Images />LinkedIn · text, images or one video</Badge>
+                : <Segmented value={postType} onChange={setPostType} options={TYPES} />}
             </div>
             {media.length > 0 && (
               <div className="flex flex-wrap gap-3">
@@ -238,12 +244,14 @@ function Composer() {
                 <p className={cn('text-xs text-muted-foreground', title.length > YT_TITLE_LIMIT && 'font-semibold text-destructive')}>{title.length} / {YT_TITLE_LIMIT}</p>
               </Field>
             )}
-            <Field label={youtube ? 'Description' : 'Caption'}>
+            <Field label={youtube ? 'Description' : linkedin ? 'Post text' : 'Caption'}>
               <Textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={7} placeholder="Write a caption… use #hashtags and @mentions"
                 disabled={!youtube && postType === 'story'} className={!youtube && postType === 'story' ? 'opacity-60' : ''} />
             </Field>
             <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-              {youtube ? <span>{new TextEncoder().encode(caption).length} / 5000 bytes</span> : postType === 'story' ? <span>Instagram stories have no caption.</span> : (
+              {youtube ? <span>{new TextEncoder().encode(caption).length} / 5000 bytes</span>
+                : linkedin ? <span className={cn(caption.length > LI_TEXT_LIMIT && 'font-semibold text-destructive')}>{caption.length} / {LI_TEXT_LIMIT} characters · #hashtags stay clickable</span>
+                : postType === 'story' ? <span>Instagram stories have no caption.</span> : (
                 <>
                   <span className={cn(caption.length > IG_CAPTION_LIMIT && 'font-semibold text-destructive')}>{caption.length} / {IG_CAPTION_LIMIT} characters</span>
                   <span className={cn(tags > IG_MAX_HASHTAGS && 'font-semibold text-destructive')}>{tags} / {IG_MAX_HASHTAGS} hashtags</span>
@@ -264,7 +272,7 @@ function Composer() {
                 {ytOptions.privacy === 'public' && when === 'schedule' && <p className="text-xs text-muted-foreground sm:col-span-2">The video uploads about an hour early as private. YouTube makes it public at exactly the scheduled time.</p>}
               </div>
             )}
-            {!youtube && postType !== 'story' && (
+            {!youtube && !linkedin && postType !== 'story' && (
               <div className="rounded-lg border p-3">
                 <label className="flex items-center justify-between gap-3 text-sm">
                   <span className="flex items-center gap-2 font-medium"><MessageSquare className="size-4 text-muted-foreground" />First comment</span>
@@ -300,7 +308,7 @@ function Composer() {
                 </div>
                 {best.chips.length > 0 && (
                   <div>
-                    <p className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Sparkles className="size-3.5 text-primary" />Best times {best.source === 'your-data' ? 'from your past posts' : 'for Instagram (industry average)'}</p>
+                    <p className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Sparkles className="size-3.5 text-primary" />Best times {best.source === 'your-data' ? 'from your past posts' : linkedin ? '(industry average)' : 'for Instagram (industry average)'}</p>
                     <div className="flex flex-wrap gap-2">
                       {best.chips.map((c) => (
                         <button key={c.dateStr + c.timeStr} type="button" onClick={() => { setDate(c.dateStr); setTime(c.timeStr); }}
@@ -338,17 +346,18 @@ function Composer() {
             <h2 className="text-sm font-semibold">Preview</h2>
             {accountIds.length > 1 && (
               <select value={previewAcc?.id} onChange={(e) => setPreviewAccount(Number(e.target.value))} className="rounded-md border bg-card px-2 py-1 text-xs">
-                {active.filter((a) => accountIds.includes(a.id)).map((a) => <option key={a.id} value={a.id}>{a.username}</option>)}
+                {active.filter((a) => accountIds.includes(a.id)).map((a) => <option key={a.id} value={a.id}>{a.display_name || a.username}</option>)}
               </select>
             )}
           </div>
           <div className="rounded-2xl bg-muted/50 p-6">
-            {youtube
+            {linkedin ? <LinkedInPreview account={previewAcc} media={media} caption={caption} />
+              : youtube
               ? <YouTubePreview account={previewAcc} media={media} title={title} caption={caption} options={{ ...ytOptions, tags: ytTags }} scheduledAt={when === 'schedule' ? scheduledAt : null} tz={tz} />
               : <InstagramPreview account={previewAcc} postType={postType} media={media} caption={postType === 'story' ? '' : caption} firstComment={withComment ? firstComment : ''} />}
           </div>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            {previewAcc?.is_simulated ? <><Lock className="size-3" />Demo account: publishing is simulated</> : <><Globe className="size-3" />Publishes through the official {youtube ? 'YouTube' : 'Instagram'} API</>}
+            {previewAcc?.is_simulated ? <><Lock className="size-3" />Demo account: publishing is simulated</> : <><Globe className="size-3" />Publishes through the official {NET[mode] || 'Instagram'} API</>}
           </p>
         </div>
       </div>

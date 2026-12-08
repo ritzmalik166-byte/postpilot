@@ -34,6 +34,16 @@ const NETWORKS = {
     profileUrl: (a) => (a.is_simulated ? null : `https://www.youtube.com/channel/${a.external_id}`),
     footer: <>On the Google screen, allow both <b>YouTube</b> and <b>Google Drive</b> access. Then add a Drive folder under <Link href="/app/integrations" className="text-primary hover:underline">Integrations</Link>.</>,
   },
+  linkedin: {
+    title: 'LinkedIn',
+    blurb: 'Company Pages you manage, and your own profile. Text, image, multi-image and video posts, with analytics for Pages.',
+    tint: 'from-sky-600/10 via-sky-500/5 to-transparent',
+    envVars: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
+    demoLabel: 'Page name', demoDefault: 'Demo Company', demoField: 'name',
+    followers: 'followers', items: 'posts',
+    profileUrl: (a) => (a.is_simulated || a.account_type !== 'PAGE' ? null : `https://www.linkedin.com/company/${/^[\w-]+$/.test(a.username || '') ? a.username : a.external_id.slice(4)}`),
+    footer: <>Sign in with a LinkedIn profile that is an <b>admin</b> of the Company Page. One sign-in lists every Page you manage, so you can add several at once. To post for a client, ask them to add you as a Page admin.</>,
+  },
 };
 
 function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
@@ -45,6 +55,7 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
   const sync = useMutation({ mutationFn: (aid) => api(`/accounts/${aid}/sync`, { method: 'POST' }), onSuccess: () => { refresh(); toast.success('Account refreshed'); }, onError: (e) => toast.error(e.message) });
   const disconnect = useMutation({ mutationFn: (aid) => api(`/accounts/${aid}`, { method: 'DELETE' }), onSuccess: () => { refresh(); toast.success('Disconnected'); }, onError: (e) => toast.error(e.message) });
   const name = (a) => (id === 'instagram' ? `@${a.username}` : a.display_name || a.username);
+  const liType = (a) => (a.account_type === 'PERSON' ? 'Profile' : 'Page');
 
   return (
     <Card className="mb-6 overflow-hidden">
@@ -68,6 +79,12 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
           </div>
         )}
       </div>
+      {id === 'linkedin' && accounts?.length > 0 && canManage && (
+        <div className="flex gap-3 border-b bg-primary/5 px-5 py-3 text-sm">
+          <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+          <p><b>Adding more LinkedIn Pages:</b> click <b>Add another LinkedIn profile</b>, sign in, and tick the Pages to add. To add Pages from another LinkedIn login, sign out of LinkedIn in this browser first. Pages already connected stay connected.</p>
+        </div>
+      )}
       {id === 'instagram' && accounts?.length > 0 && canManage && (
         <div className="flex gap-3 border-b bg-primary/5 px-5 py-3 text-sm">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -92,9 +109,10 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
                 {a.is_simulated ? <Badge tone="outline">Demo</Badge> : null}
                 {id === 'instagram' && a.account_type && <Badge tone="outline" className="capitalize">{a.account_type.toLowerCase().replace('_', ' ')}</Badge>}
                 {id === 'youtube' && <Badge tone="outline"><HardDrive />Drive access</Badge>}
+                {id === 'linkedin' && <Badge tone="outline">{liType(a)}</Badge>}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                {compact(a.followers_count)} {n.followers} · {compact(a.media_count)} {n.items} · synced {a.last_synced_at ? relative(a.last_synced_at) : 'never'}
+                {id === 'linkedin' ? (a.account_type === 'PERSON' ? 'Personal profile' : `${compact(a.followers_count)} followers`) : `${compact(a.followers_count)} ${n.followers} · ${compact(a.media_count)} ${n.items}`} · synced {a.last_synced_at ? relative(a.last_synced_at) : 'never'}
               </p>
               {a.status !== 'active' && a.status_message && <p className="mt-1 text-xs text-destructive">{a.status_message}</p>}
             </div>
@@ -112,6 +130,43 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
   );
 }
 
+/** After LinkedIn sign-in: choose which Pages (and/or the personal profile) to add. */
+function LinkedInPicker({ pickKey, onClose, onDone }) {
+  const [picked, setPicked] = useState([]);
+  const { data, isLoading, error } = useQuery({ queryKey: ['li-pending', pickKey], queryFn: () => api(`/accounts/linkedin/pending/${pickKey}`), enabled: !!pickKey, retry: false });
+  useEffect(() => { if (data) setPicked(data.choices.filter((c) => c.type === 'PAGE' && !c.connected).map((c) => c.key)); }, [data]);
+  const save = useMutation({
+    mutationFn: () => api(`/accounts/linkedin/pending/${pickKey}`, { method: 'POST', body: { keys: picked } }),
+    onSuccess: (d) => { toast.success(`Connected ${d.added.join(', ')}`); onDone(); onClose(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const toggle = (k) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+  return (
+    <Dialog open={!!pickKey} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title="Choose LinkedIn Pages" description="Tick every Page or profile this brand should publish to. You can add more later.">
+        {isLoading && <Skeleton className="h-24" />}
+        {error && <p className="text-sm text-destructive">{error.message}</p>}
+        <div className="max-h-80 space-y-2 overflow-y-auto">
+          {data?.choices.map((c) => (
+            <label key={c.key} className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 hover:bg-muted/50">
+              <input type="checkbox" className="size-4 accent-[#0A66C2]" checked={picked.includes(c.key)} onChange={() => toggle(c.key)} />
+              <Avatar src={c.avatar} name={c.name} className="size-9 rounded-md" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{c.name}</p>
+                <p className="text-xs text-muted-foreground">{c.type === 'PAGE' ? `Company Page${c.followers != null ? ` · ${compact(c.followers)} followers` : ''}` : 'Your personal profile'}</p>
+              </div>
+              {c.connected && <Badge tone="success">Connected</Badge>}
+            </label>
+          ))}
+        </div>
+        <Button className="mt-4 w-full" disabled={!picked.length} loading={save.isPending} onClick={() => save.mutate()}>
+          <Plus />Add {picked.length || ''} {picked.length === 1 ? 'account' : 'accounts'}
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Accounts() {
   const router = useRouter();
   const params = useSearchParams();
@@ -121,11 +176,13 @@ function Accounts() {
   const { data: platforms } = useQuery({ queryKey: ['platforms'], queryFn: () => api('/platforms'), select: (d) => d.platforms, staleTime: Infinity });
   const [demo, setDemo] = useState(null);
   const [demoName, setDemoName] = useState('');
+  const [pickKey, setPickKey] = useState(null);
   const canManage = ['owner', 'admin'].includes(workspace.role);
 
   useEffect(() => {
     if (params.get('connected')) { toast.success(`Connected ${params.get('username')}`); router.replace('/app/accounts'); }
     if (params.get('error')) { toast.error(params.get('error')); router.replace('/app/accounts'); }
+    if (params.get('linkedin_pick')) { setPickKey(params.get('linkedin_pick')); router.replace('/app/accounts'); }
   }, [params, router]);
 
   const simulate = useMutation({
@@ -137,8 +194,8 @@ function Accounts() {
 
   return (
     <div>
-      <PageHeader title="Connections" description="Connect the social profiles this brand publishes to. Add as many Instagram and YouTube profiles as you need." />
-      {['instagram', 'youtube'].map((id) => (
+      <PageHeader title="Connections" description="Connect the social profiles this brand publishes to. Add as many Instagram, YouTube and LinkedIn profiles as you need." />
+      {['instagram', 'youtube', 'linkedin'].map((id) => (
         <NetworkCard key={id} id={id} platform={platforms?.find((p) => p.id === id)} canManage={canManage} onDemo={openDemo}
           accounts={accounts?.filter((a) => a.platform === id)} />
       ))}
@@ -153,9 +210,11 @@ function Accounts() {
         ))}
       </div>
 
+      <LinkedInPicker pickKey={pickKey} onClose={() => setPickKey(null)} onDone={() => qc.invalidateQueries({ queryKey: ['accounts', workspace.id] })} />
+
       <Dialog open={!!demo} onOpenChange={(o) => !o && setDemo(null)}>
         <DialogContent title={`Add a demo ${demo ? NETWORKS[demo].title : ''} account`}
-          description={demo === 'youtube'
+          description={demo === 'linkedin' ? 'Publishing is simulated. Put #fail in the text to see a failure and retries.' : demo === 'youtube'
             ? 'Publishing is simulated, and any Drive folder link you add shows sample videos with dates in their names.'
             : 'Publishing is simulated. Put #fail in a caption to see a failure and retries.'}>
           <form onSubmit={(e) => { e.preventDefault(); simulate.mutate(); }} className="space-y-4">

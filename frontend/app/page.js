@@ -100,7 +100,7 @@ export default function Landing() {
         <div className="absolute inset-0 -z-10 grid-bg opacity-70 [mask-image:radial-gradient(ellipse_at_top,black_25%,transparent_65%)]" />
         <div className="container text-center">
           <span className="inline-flex animate-fade-up items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium shadow-sm">
-            <PlatformIcon platform="instagram" size="sm" /><PlatformIcon platform="youtube" size="sm" />Instagram and YouTube are live · more networks coming
+            <PlatformIcon platform="instagram" size="sm" /><PlatformIcon platform="youtube" size="sm" /><PlatformIcon platform="linkedin" size="sm" />Instagram, YouTube and LinkedIn are live · more networks coming
           </span>
           <h1 className="mx-auto mt-6 max-w-4xl animate-fade-up text-4xl font-extrabold leading-[1.05] sm:text-6xl">
             Plan, publish and measure <span className="text-gradient">every brand</span> from one place.
@@ -149,7 +149,7 @@ export default function Landing() {
             </ul>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            {[['instagram', 'Live'], ['facebook', 'Soon'], ['linkedin', 'Soon'], ['youtube', 'Live'], ['threads', 'Soon'], ['tiktok', 'Soon'], ['x', 'Soon'], ['pinterest', 'Soon'], ['gbp', 'Soon']].map(([p, s]) => (
+            {[['instagram', 'Live'], ['facebook', 'Soon'], ['linkedin', 'Live'], ['youtube', 'Live'], ['threads', 'Soon'], ['tiktok', 'Soon'], ['x', 'Soon'], ['pinterest', 'Soon'], ['gbp', 'Soon']].map(([p, s]) => (
               <div key={p} className={`flex flex-col items-center gap-2 rounded-2xl border bg-card p-5 ${s === 'Live' ? 'ring-2 ring-primary' : ''}`}>
                 <PlatformIcon platform={p} size="lg" className={s === 'Live' ? '' : 'opacity-70'} />
                 <span className={`text-xs font-medium ${s === 'Live' ? 'text-primary' : 'text-muted-foreground'}`}>{s === 'Live' ? 'Live now' : 'Coming soon'}</span>
