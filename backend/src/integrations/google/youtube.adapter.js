@@ -1,5 +1,11 @@
 import * as g from './google.api.js';
 import { GoogleError } from './google.api.js';
+import { createWriteStream, createReadStream } from 'node:fs';
+import { stat, unlink, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
 
 const CHUNK = 16 * 1024 * 1024; // multiple of 256 KB, as YouTube requires
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -31,14 +37,43 @@ async function* chunks(stream) {
   if (buf.length) yield buf;
 }
 
-async function bytesFor(media, account, token) {
+async function openSource(media, token) {
   if (media.source === 'drive') {
     const res = await g.downloadDriveFile(token, media.drive_file_id);
-    return { stream: res.body, size: Number(res.headers.get('content-length')) || media.size_bytes, mimeType: media.mime_type };
+    return { body: res.body, expected: Number(res.headers.get('content-length')) || Number(media.size_bytes) || 0 };
   }
   const res = await fetch(media.url, { signal: AbortSignal.timeout(600_000) });
   if (!res.ok) throw new GoogleError(`Could not read the video file (HTTP ${res.status})`, { retryable: true });
-  return { stream: res.body, size: Number(res.headers.get('content-length')) || media.size_bytes, mimeType: media.mime_type };
+  return { body: res.body, expected: Number(res.headers.get('content-length')) || Number(media.size_bytes) || 0 };
+}
+
+/**
+ * Download the whole video to a temp file and check it is complete before anything goes to YouTube,
+ * so YouTube is always told the exact size of a complete file. Tries the download up to 3 times.
+ */
+async function downloadVideo(media, token) {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-yt-'));
+  const file = join(dir, 'video');
+  const cleanup = () => rm(dir, { recursive: true, force: true }).catch(() => {});
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const { body, expected } = await openSource(media, token);
+      await pipeline(Readable.fromWeb(body), createWriteStream(file));
+      const { size } = await stat(file);
+      if (!size) throw new GoogleError('The downloaded video file is empty', { retryable: true });
+      if (expected && size !== expected) {
+        throw new GoogleError(`Video download incomplete: got ${(size / 1e6).toFixed(1)} MB of ${(expected / 1e6).toFixed(1)} MB`, { retryable: true });
+      }
+      return { file, size, cleanup };
+    } catch (err) {
+      lastError = err;
+      await unlink(file).catch(() => {});
+      if (attempt < 3) await sleep(2000 * attempt);
+    }
+  }
+  await cleanup();
+  throw lastError instanceof GoogleError ? lastError : new GoogleError(`Could not download the video: ${lastError?.message}`, { retryable: true });
 }
 
 /**
@@ -76,24 +111,30 @@ async function publish({ account, post, target, media, step }) {
   }
 
   const token = await g.getAccessToken(account);
-  const { stream, size, mimeType } = await bytesFor(video, account, token);
-  if (!size) throw new GoogleError('Could not tell the video size; YouTube needs it to upload.');
-
-  const session = await step('youtube_upload_start', async () => ({
-    data: { size, mimeType, privacy: metadata.status.privacyStatus, publishAt: metadata.status.publishAt },
-    message: `Uploading ${(size / 1e6).toFixed(1)} MB`,
-    url: await g.startResumableUpload(token, metadata, { size, mimeType }),
-  }));
+  const { file, size, cleanup } = await downloadVideo(video, token);
+  const mimeType = video.mime_type || 'video/mp4';
 
   let sent = 0;
   let result = null;
   const started = Date.now();
-  for await (const chunk of chunks(stream)) {
-    const r = await g.uploadChunk(session.url, chunk, sent, size);
-    sent += chunk.length;
-    if (r.done) result = r.video;
+  try {
+    const session = await step('youtube_upload_start', async () => ({
+      data: { size, mimeType, privacy: metadata.status.privacyStatus, publishAt: metadata.status.publishAt },
+      message: `Uploading ${(size / 1e6).toFixed(1)} MB`,
+      url: await g.startResumableUpload(token, metadata, { size, mimeType }),
+    }));
+
+    for await (const chunk of chunks(Readable.toWeb(createReadStream(file)))) {
+      const r = await g.uploadChunk(session.url, chunk, sent, size);
+      sent += chunk.length;
+      if (r.done) result = r.video;
+    }
+  } finally {
+    await cleanup();
   }
-  if (!result) throw new GoogleError('Upload ended before YouTube confirmed the video', { retryable: true });
+  if (!result) {
+    throw new GoogleError(`Upload ended before YouTube confirmed the video (sent ${sent} of ${size} bytes)`, { retryable: true });
+  }
   await step('youtube_upload', async () => ({ data: { id: result.id, status: result.status }, message: `Uploaded ${(sent / 1e6).toFixed(1)} MB in ${Math.round((Date.now() - started) / 1000)}s` }));
 
   return {
