@@ -53,9 +53,13 @@ const LOGOS = {
   gbp: () => (
     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.81z" /><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.9l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.72-4.95H1.27v3.1A12 12 0 0 0 12 24z" /><path fill="#FBBC05" d="M5.28 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.27a12 12 0 0 0 0 10.8l4.01-3.1z" /><path fill="#EA4335" d="M12 4.75c1.76 0 3.35.61 4.6 1.8l3.44-3.44A11.97 11.97 0 0 0 1.27 6.6l4.01 3.1C6.22 6.86 8.87 4.75 12 4.75z" /></svg>
   ),
-  pinterest: () => <FaPinterestP color="#E60023" />,
-  x: () => <FaXTwitter color="#fff" />,
-  threads: () => <FaThreads color="#fff" />,
+  pinterest: () => (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#E60023" /><path fill="#fff" d="M12.3 5.2c-3.9 0-5.9 2.8-5.9 5.1 0 1.4.5 2.7 1.7 3.1.2.1.4 0 .4-.2l.2-.7c.1-.2 0-.3-.1-.5-.3-.4-.6-1-.6-1.7 0-2.2 1.7-4.2 4.3-4.2 2.4 0 3.7 1.4 3.7 3.4 0 2.6-1.1 4.7-2.8 4.7-.9 0-1.6-.8-1.4-1.7.3-1.1.8-2.3.8-3.1 0-.7-.4-1.3-1.2-1.3-1 0-1.7 1-1.7 2.3 0 .8.3 1.4.3 1.4l-1.1 4.7c-.3 1.4 0 3.1 0 3.3 0 .1.1.1.2 0 .1-.1 1-1.3 1.4-2.5l.5-2.1c.3.5 1.1 1 2 1 2.6 0 4.4-2.4 4.4-5.6 0-2.4-2-4.6-5.1-4.6z" /></svg>
+  ),
+  x: () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#000" /><g transform="translate(5 5) scale(.583)"><path fill="#fff" d="M18.9 1.2h3.7l-8 9.2L24 22.8h-7.4l-5.8-7.6-6.6 7.6H.5L9 13 0 1.2h7.6l5.2 6.9 6.1-6.9zm-1.3 19.4h2L6.5 3.2H4.3l13.3 17.4z" /></g></svg>,
+  threads: () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#000" /><g transform="translate(5 5) scale(.583)"><path fill="#fff" d="M17.7 11.1l-.4-.2c-.2-3.6-2.2-5.7-5.5-5.7-2 0-3.6.8-4.6 2.3l1.8 1.2c.8-1.1 1.9-1.4 2.8-1.4 1.1 0 2 .3 2.5 1 .4.5.7 1.1.8 1.9-.9-.2-1.9-.2-2.9-.2-2.9.2-4.8 1.9-4.7 4.2.1 1.2.7 2.2 1.7 2.9.9.6 2 .8 3.2.8 1.6-.1 2.8-.7 3.6-1.8.6-.8 1-1.9 1.2-3.2.8.5 1.3 1.1 1.6 1.8.5 1.2.5 3.2-1.1 4.8-1.4 1.4-3.1 2-5.6 2-2.8 0-4.9-.9-6.3-2.7C4.6 15.1 4 12.8 4 10s.6-5.1 1.9-6.7C7.3 1.5 9.4.6 12.2.6s5 .9 6.4 2.7c.7.9 1.2 2 1.6 3.3l2.1-.6c-.4-1.6-1.1-3-2-4.1C18.4-.5 15.7-1.6 12.2-1.6h0C8.7-1.6 6 .5 4.3 2.6 2.7 4.6 1.9 7.3 1.9 10s.8 5.4 2.4 7.4c1.7 2.2 4.4 3.3 7.9 3.4h0c3.1 0 5.3-.8 7.1-2.6 2.4-2.4 2.3-5.4 1.5-7.2-.6-1.3-1.6-2.3-3.1-3zm-5.4 5.1c-1.3.1-2.6-.5-2.7-1.7 0-.9.6-1.9 2.8-2 .2 0 .5 0 .7 0 .8 0 1.5.1 2.2.2-.3 3.1-1.8 3.4-3 3.5z" /></g></svg>,
+  chatgpt: () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#000" /><g transform="translate(4.5 4.5) scale(.625)"><path fill="#fff" d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.52 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07zm-9.02 12.61a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.8.8 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5zm-9.66-4.13a4.47 4.47 0 0 1-.53-3.01l.14.09 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06L9.74 19.95a4.5 4.5 0 0 1-6.14-1.65zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.87zm16.6 3.86-5.83-3.39 2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.41-.66zm2.01-3.02-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86 6.29 11.7a.08.08 0 0 1-.04-.06V6.08a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.8.8 0 0 0-.39.68zm1.1-2.37 2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5z" /></g></svg>,
+  gdrive: () => <svg viewBox="0 0 87.3 78" aria-hidden="true"><path fill="#0066da" d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5z" /><path fill="#00ac47" d="M43.65 25 29.9 1.2c-1.35.8-2.5 1.9-3.3 3.3L1.2 48.5A9.06 9.06 0 0 0 0 53h27.5z" /><path fill="#ea4335" d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5H59.8l5.85 11.5z" /><path fill="#00832d" d="M43.65 25 57.4 1.2C56.05.4 54.5 0 52.9 0H34.4c-1.6 0-3.15.45-4.5 1.2z" /><path fill="#2684fc" d="M59.8 53H27.5L13.75 76.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" /><path fill="#ffba00" d="M73.4 26.5 60.7 4.5c-.8-1.4-1.95-2.5-3.3-3.3L43.65 25 59.8 53h27.45c0-1.55-.4-3.1-1.2-4.5z" /></svg>,
 };
 export const PLATFORM_NAMES = {
   instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', youtube: 'YouTube', threads: 'Threads',
@@ -65,10 +69,15 @@ export const PLATFORM_NAMES = {
 export function BrandLogo({ platform, className }) {
   const L = LOGOS[platform];
   if (!L) return <PlatformIcon platform={platform} size="lg" className={className} />;
-  return <span className={cn('inline-grid size-11 shrink-0 place-items-center [&_svg]:size-10', className)}><L /></span>;
+  return <span className={cn('inline-grid size-11 shrink-0 place-items-center [&_svg]:size-full', className)}><L /></span>;
 }
 
 export function PlatformIcon({ platform, className, size = 'md' }) {
+  const L = LOGOS[platform];
+  if (L) {
+    const sz = size === 'sm' ? 'size-4' : size === 'lg' ? 'size-11' : 'size-7';
+    return <span className={cn('inline-grid shrink-0 place-items-center overflow-hidden [&_svg]:size-full', sz, className)}><L /></span>;
+  }
   const Icon = ICONS[platform] || AtSign;
   const box = size === 'sm' ? 'size-4 rounded [&_svg]:size-2.5' : size === 'lg' ? 'size-11 rounded-xl [&_svg]:size-5' : 'size-7 rounded-lg [&_svg]:size-3.5';
   return <span className={cn('inline-grid shrink-0 place-items-center', box, COLORS[platform] || 'bg-muted', className)}><Icon /></span>;

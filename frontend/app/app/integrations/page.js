@@ -154,7 +154,7 @@ function SourceRow({ s, tz, isAdmin }) {
   return (
     <div className="rounded-xl border">
       <div className="flex flex-wrap items-center gap-3 p-4">
-        <PlatformIcon platform="gdrive" className="size-10 rounded-lg [&_svg]:size-5" />
+        <PlatformIcon platform="gdrive" className="size-10" />
         <div className="min-w-0 flex-1">
           <a href={`https://drive.google.com/drive/folders/${s.folder_id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-medium hover:underline">{s.folder_name}<ExternalLink className="size-3 text-muted-foreground" /></a>
           <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">

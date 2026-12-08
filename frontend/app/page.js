@@ -62,9 +62,12 @@ function ProductMock() {
           </div>
           <div className="hidden border-l p-4 md:block">
             <p className="mb-3 text-xs font-semibold">Up next</p>
-            {[['Diwali offer carousel', '2h 14m 05s'], ['Behind the scenes Reel', '1d 03h 40m'], ['Client testimonial', '2d 18h 05m']].map(([t, c], i) => (
+            {[['Diwali offer carousel', '2h 14m 05s', 'instagram'], ['Behind the scenes Reel', '1d 03h 40m', 'youtube'], ['Client testimonial', '2d 18h 05m', 'linkedin']].map(([t, c, pf], i) => (
               <div key={t} className="mb-2 flex items-center gap-2 rounded-lg border p-2">
-                <div className={`size-9 rounded-md ${['bg-ig-gradient', 'bg-brand-gradient', 'bg-gradient-to-br from-fuchsia-400 to-violet-600'][i]}`} />
+                <div className="relative shrink-0">
+                  <div className={`size-9 rounded-md ${['bg-ig-gradient', 'bg-brand-gradient', 'bg-gradient-to-br from-fuchsia-400 to-violet-600'][i]}`} />
+                  <BrandLogo platform={pf} className="absolute -bottom-1 -right-1 size-4 rounded-full bg-white ring-2 ring-card" />
+                </div>
                 <div className="min-w-0 flex-1"><p className="truncate text-[11px] font-medium">{t}</p><p className="flex items-center gap-1 font-mono text-[10px] text-primary"><Timer className="size-3" />{c}</p></div>
               </div>
             ))}

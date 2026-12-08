@@ -15,15 +15,17 @@ import { PostDetail } from '@/components/app/PostDetail';
 import { InstagramInsights } from '@/components/app/InstagramInsights';
 
 const ROADMAP = [
-  { label: 'Instagram scheduling, timer, logs', status: 'Live' },
-  { label: 'YouTube + Google Drive auto-import', status: 'Live' },
-  { label: 'ChatGPT connector', status: 'Live' },
+  { label: 'Instagram scheduling, timer, logs', status: 'Live', icons: ['instagram'] },
+  { label: 'YouTube + Google Drive auto-import', status: 'Live', icons: ['youtube', 'gdrive'] },
+  { label: 'ChatGPT connector', status: 'Live', icons: ['chatgpt'] },
   { label: 'Team invites and approval links', status: 'Phase 2' },
-  { label: 'Facebook, LinkedIn, Threads', status: 'Phase 2' },
+  { label: 'Facebook, LinkedIn, Threads', status: 'Phase 2', icons: ['facebook', 'linkedin', 'threads'] },
   { label: 'Billing (Razorpay + GST invoices)', status: 'Phase 2' },
-  { label: 'TikTok, X, Pinterest, Google Business', status: 'Phase 3' },
+  { label: 'TikTok, X, Pinterest, Google Business', status: 'Phase 3', icons: ['tiktok', 'x', 'pinterest', 'gbp'] },
   { label: 'White-label reports and client portal', status: 'Phase 3' },
 ];
+const STACK = ['instagram', 'youtube', 'linkedin', 'gdrive', 'chatgpt'];
+const STACK_NAMES = { instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn', gdrive: 'Google Drive', chatgpt: 'ChatGPT' };
 
 export default function Dashboard() {
   const { user, workspace } = useSession();
@@ -42,7 +44,16 @@ export default function Dashboard() {
           <h1 className="mt-1 truncate text-2xl font-extrabold tracking-tight">{greeting}, {user.name.split(' ')[0]}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{accounts?.length ? `${accounts.length} connected profile${accounts.length === 1 ? '' : 's'} · ${data?.scheduledNext7Days ?? '…'} posts lined up this week` : 'Connect a profile to start planning.'}</p>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 rounded-full border bg-card py-1 pl-3 pr-1.5 shadow-sm">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Your stack</span>
+            <span className="flex -space-x-1">
+              {STACK.map((p) => {
+                const on = p === 'gdrive' || p === 'chatgpt' || accounts?.some((a) => a.platform === p);
+                return <span key={p} title={`${STACK_NAMES[p]}${on ? '' : ' · not connected'}`}><PlatformIcon platform={p} className={cn('size-6 rounded-full bg-card ring-2 ring-card', !on && 'opacity-35 grayscale')} /></span>;
+              })}
+            </span>
+          </div>
           <Button asChild variant="outline"><Link href="/app/calendar"><CalendarDays />Planner</Link></Button>
           <Button asChild variant="brand"><Link href="/app/compose"><PenSquare />Create post</Link></Button>
         </div>
@@ -150,7 +161,10 @@ export default function Dashboard() {
           <CardContent className="space-y-2.5">
             {ROADMAP.map((r) => (
               <div key={r.label} className="flex items-center justify-between gap-3 text-sm">
-                <span className={r.status === 'Live' ? 'font-medium' : 'text-muted-foreground'}>{r.label}</span>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className={cn('flex w-[76px] shrink-0 -space-x-1.5', r.status !== 'Live' && 'opacity-60')}>{(r.icons || []).map((ic) => <PlatformIcon key={ic} platform={ic} className="size-5 rounded-full bg-card ring-2 ring-card" />)}</span>
+                  <span className={r.status === 'Live' ? 'font-medium' : 'text-muted-foreground'}>{r.label}</span>
+                </span>
                 <Badge tone={r.status === 'Live' ? 'success' : 'outline'}>{r.status === 'Live' ? 'Live' : `Coming · ${r.status}`}</Badge>
               </div>
             ))}
