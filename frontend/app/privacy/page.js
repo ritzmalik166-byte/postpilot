@@ -14,16 +14,16 @@ export default function PrivacyPage() {
       <h2>1. Information we collect</h2>
       <ul>
         <li><b>Account information:</b> your name, email address, mobile number (for sign-in verification codes), password (stored only as a secure hash), profile photo, company and time zone.</li>
-        <li><b>Connected social accounts:</b> when you connect Instagram (through Meta) or YouTube (through Google), we receive an access token and basic profile details: account ID, username, display name, profile picture, follower and media counts.</li>
+        <li><b>Connected social accounts:</b> when you connect Instagram (through Meta) or YouTube (through Google), we receive an access token and basic profile details: account ID, username, display name, profile picture, follower and media counts. If you connect Instagram through Facebook, we also receive the list of Facebook Pages you manage, so you can choose the Page linked to your Instagram account.</li>
         <li><b>Content you create:</b> captions, titles, descriptions, hashtags, images and videos you upload, and the schedule you set.</li>
         <li><b>Insights:</b> performance data for your own posts and accounts (reach, impressions, likes, comments, views) and comments on your posts.</li>
         <li><b>Google Drive (optional):</b> if you link a Drive folder, we read the list of videos in that folder and download only the files you choose to publish.</li>
-        <li><b>Technical data:</b> IP address, browser type, sign-in times and an activity log of actions taken in your workspace, used for security.</li>
+        <li><b>Technical data:</b> IP address, browser type, sign-in times and an activity log of actions taken in your workspace, used for security. We use only essential cookies to keep you signed in.</li>
       </ul>
 
       <h2>2. How we use your information</h2>
       <ul>
-        <li>To publish the posts, Reels, stories, carousels and videos you schedule, to the accounts you choose, at the time you choose.</li>
+        <li>To publish the posts, Reels, Stories, carousels and videos you schedule, to the accounts you choose, at the time you choose.</li>
         <li>To show you analytics and comments for your own accounts.</li>
         <li>To secure your account (verification codes, session management, audit logs).</li>
         <li>To provide support and send important service messages.</li>
@@ -34,8 +34,9 @@ export default function PrivacyPage() {
       <p>
         We access Instagram professional accounts through the official Instagram Graph API, using only the permissions you grant on Meta&apos;s login screen
         (basic profile, content publishing, insights and comment management). Our use complies with the{' '}
-        <a href="https://developers.facebook.com/terms" target="_blank" rel="noreferrer">Meta Platform Terms</a> and Developer Policies.
-        You can remove PostPilot&apos;s access at any time from Instagram: Settings → Website permissions → Apps and websites, or from Facebook: Settings → Business integrations.
+        <a href="https://developers.facebook.com/terms" target="_blank" rel="noreferrer">Meta Platform Terms</a> and{' '}
+        <a href="https://developers.facebook.com/devpolicy/" target="_blank" rel="noreferrer">Developer Policies</a>.
+        You can remove PostPilot&apos;s access at any time from Instagram: Settings → Website permissions → Apps and websites, or from Facebook: Settings &amp; privacy → Settings → Business integrations.
       </p>
 
       <h2>4. YouTube and Google data</h2>
@@ -71,7 +72,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Data for a connected social account is kept while it stays connected. Disconnecting an account deletes its tokens immediately.</li>
         <li>Uploaded media and post records are kept until you delete them or your account.</li>
-        <li>When you delete your PostPilot account, we delete your personal data within 30 days, except records we must keep by law.</li>
+        <li>When you delete your PostPilot account, or we close it under our Terms, we delete your personal data within 30 days, except records we must keep by law.</li>
       </ul>
 
       <h2>8. Your rights</h2>
