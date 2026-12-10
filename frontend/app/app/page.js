@@ -19,7 +19,7 @@ const ROADMAP = [
   { label: 'Facebook Pages, inbox and Meta ads reporting', status: 'Live', icons: ['facebook'] },
   { label: 'LinkedIn Pages and profiles', status: 'Live', icons: ['linkedin'] },
   { label: 'YouTube + Google Drive auto-import', status: 'Live', icons: ['youtube', 'gdrive'] },
-  { label: 'ChatGPT connector', status: 'Live', icons: ['chatgpt'] },
+  { label: 'AI connector: ChatGPT, Claude and other MCP tools', status: 'Live', icons: ['chatgpt', 'claude'] },
   { label: 'Team invites and approval links', status: 'Phase 2' },
   { label: 'Threads', status: 'Phase 2', icons: ['threads'] },
   { label: 'Billing (Razorpay + GST invoices)', status: 'Phase 2' },
