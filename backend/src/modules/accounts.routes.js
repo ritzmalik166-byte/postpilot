@@ -10,18 +10,20 @@ import { PLATFORMS } from '../platforms/index.js';
 import { logActivity } from '../services/activity.js';
 import { syncAccount } from '../services/maintenance.js';
 import * as ig from '../integrations/instagram/instagram.api.js';
+import * as fb from '../integrations/facebook/facebook.api.js';
 import * as google from '../integrations/google/google.api.js';
 import * as linkedin from '../integrations/linkedin/linkedin.api.js';
 
 const router = Router();
 
-const PUBLIC_FIELDS = `id, platform, external_id, username, display_name, avatar_url, account_type, token_expires_at,
+const PUBLIC_FIELDS = `id, platform, external_id, page_id, username, display_name, avatar_url, account_type, token_expires_at,
   status, status_message, is_simulated, followers_count, following_count, media_count, last_synced_at, created_at`;
 
 router.get('/platforms', (_req, res) => {
   res.json({
     platforms: PLATFORMS.map((p) => (p.id === 'instagram'
       ? { ...p, configured: instagramConfigured || instagramLoginConfigured, facebookLogin: instagramConfigured, instagramLogin: instagramLoginConfigured, simulator: env.INSTAGRAM_SIMULATOR }
+      : p.id === 'facebook' ? { ...p, configured: instagramConfigured }
       : p.id === 'youtube' ? { ...p, configured: googleConfigured, simulator: env.YOUTUBE_SIMULATOR }
         : p.id === 'linkedin' ? { ...p, configured: linkedinConfigured, simulator: env.LINKEDIN_SIMULATOR } : p)),
   });
@@ -55,6 +57,20 @@ router.post('/accounts/instagram/connect', requireWorkspace('admin'), ah(async (
   res.json({ url: viaInstagram ? ig.instagramLoginUrl(state) : ig.authorizeUrl(state) });
 }));
 
+/**
+ * Facebook Pages use the same Facebook Login for Business sign-in (and the same callback) as Instagram.
+ * Whatever the person ticks on Meta's screen is added: Pages, and the Instagram accounts linked to them.
+ */
+router.post('/accounts/facebook/connect', requireWorkspace('admin'), ah(async (req, res) => {
+  if (!instagramConfigured) throw badRequest('Facebook is not set up on this server yet. Add INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET and INSTAGRAM_CONFIG_ID to the API .env.');
+  const state = randomToken(32);
+  await query(
+    "INSERT INTO oauth_states (state, workspace_id, user_id, platform, expires_at) VALUES (?, ?, ?, 'instagram', NOW(3) + INTERVAL 15 MINUTE)",
+    [state, req.workspace.id, req.user.id]
+  );
+  res.json({ url: ig.authorizeUrl(state) });
+}));
+
 /** Instagram redirects the browser here (through the web origin, so the session cookie is present). */
 router.get('/accounts/instagram/callback', ah(async (req, res) => {
   const back = (params) => res.redirect(`${env.APP_URL}/app/accounts?${new URLSearchParams(params)}`);
@@ -68,25 +84,57 @@ router.get('/accounts/instagram/callback', ah(async (req, res) => {
   try {
     const cleanCode = String(code).replace(/#_$/, '');
     const { accessToken, expiresIn, scopes } = state.startsWith('igl_') ? await ig.exchangeInstagramCode(cleanCode) : await ig.exchangeCode(cleanCode);
+    const viaFacebook = !state.startsWith('igl_');
     const profiles = await ig.getProfiles(accessToken);
-    if (!profiles.length) return back({ error: 'No Instagram Business/Creator account was shared. Make sure your Instagram is a professional account and select it on the login screen.' });
-    for (const p of profiles) {
-    const r = await query(
-      `INSERT INTO social_accounts (workspace_id, platform, external_id, username, display_name, avatar_url, account_type,
-          access_token_enc, token_expires_at, scopes, status, followers_count, following_count, media_count, last_synced_at, connected_by)
-       VALUES (?, 'instagram', ?, ?, ?, ?, ?, ?, NOW(3) + INTERVAL ? SECOND, ?, 'active', ?, ?, ?, NOW(3), ?)
-       ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), username = VALUES(username), display_name = VALUES(display_name),
-          avatar_url = VALUES(avatar_url), account_type = VALUES(account_type), access_token_enc = VALUES(access_token_enc),
-          token_expires_at = VALUES(token_expires_at), scopes = VALUES(scopes), status = 'active', status_message = NULL,
-          followers_count = VALUES(followers_count), following_count = VALUES(following_count), media_count = VALUES(media_count),
-          last_synced_at = NOW(3), connected_by = VALUES(connected_by)`,
-      [st.workspace_id, String(p.user_id || p.id), p.username, p.name || p.username, p.profile_picture_url || null, p.account_type || null,
-        encrypt(accessToken), expiresIn, Array.isArray(scopes) ? scopes.join(',') : scopes || null,
-        p.followers_count ?? null, p.follows_count ?? null, p.media_count ?? null, req.user.id]
-    );
-    await logActivity({ workspaceId: st.workspace_id, userId: req.user.id, category: 'account', action: 'account.connected', entityType: 'social_account', entityId: r.insertId, summary: `Connected Instagram @${p.username}`, meta: { account_type: p.account_type }, req });
+    // Facebook Login also grants Pages. Each Page has its own token, used to publish, reply and send messages.
+    let pages = [];
+    if (viaFacebook) {
+      try { pages = await fb.getPages(accessToken); } catch (err) { logger.warn({ err: err.message }, 'Could not list Facebook Pages'); }
     }
-    return back({ connected: 'instagram', username: profiles.map((p) => p.username).join(', @') });
+    if (!profiles.length && !pages.length) {
+      return back({ error: 'No Facebook Page or Instagram Business/Creator account was shared. Tick the Page and the Instagram account on the Facebook screen and try again.' });
+    }
+    const pageOf = new Map(pages.filter((pg) => pg.instagram_business_account?.id).map((pg) => [String(pg.instagram_business_account.id), pg]));
+    const scopeText = Array.isArray(scopes) ? scopes.join(',') : scopes || null;
+
+    for (const p of profiles) {
+      const pg = pageOf.get(String(p.user_id || p.id));
+      const r = await query(
+        `INSERT INTO social_accounts (workspace_id, platform, external_id, page_id, username, display_name, avatar_url, account_type,
+            access_token_enc, page_token_enc, token_expires_at, scopes, status, followers_count, following_count, media_count, last_synced_at, connected_by)
+         VALUES (?, 'instagram', ?, ?, ?, ?, ?, ?, ?, ?, NOW(3) + INTERVAL ? SECOND, ?, 'active', ?, ?, ?, NOW(3), ?)
+         ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), username = VALUES(username), display_name = VALUES(display_name),
+            avatar_url = VALUES(avatar_url), account_type = VALUES(account_type), access_token_enc = VALUES(access_token_enc),
+            page_id = COALESCE(VALUES(page_id), page_id), page_token_enc = COALESCE(VALUES(page_token_enc), page_token_enc),
+            token_expires_at = VALUES(token_expires_at), scopes = VALUES(scopes), status = 'active', status_message = NULL,
+            followers_count = VALUES(followers_count), following_count = VALUES(following_count), media_count = VALUES(media_count),
+            last_synced_at = NOW(3), connected_by = VALUES(connected_by)`,
+        [st.workspace_id, String(p.user_id || p.id), pg?.id || null, p.username, p.name || p.username, p.profile_picture_url || null, p.account_type || null,
+          encrypt(accessToken), pg ? encrypt(pg.access_token) : null, expiresIn, scopeText,
+          p.followers_count ?? null, p.follows_count ?? null, p.media_count ?? null, req.user.id]
+      );
+      await logActivity({ workspaceId: st.workspace_id, userId: req.user.id, category: 'account', action: 'account.connected', entityType: 'social_account', entityId: r.insertId, summary: `Connected Instagram @${p.username}`, meta: { account_type: p.account_type }, req });
+    }
+
+    for (const pg of pages) {
+      const r = await query(
+        `INSERT INTO social_accounts (workspace_id, platform, external_id, page_id, username, display_name, avatar_url, account_type,
+            access_token_enc, page_token_enc, token_expires_at, scopes, status, followers_count, last_synced_at, connected_by)
+         VALUES (?, 'facebook', ?, ?, ?, ?, ?, 'PAGE', ?, ?, NOW(3) + INTERVAL ? SECOND, ?, 'active', ?, NOW(3), ?)
+         ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), username = VALUES(username), display_name = VALUES(display_name),
+            avatar_url = VALUES(avatar_url), access_token_enc = VALUES(access_token_enc), page_id = VALUES(page_id),
+            page_token_enc = VALUES(page_token_enc), token_expires_at = VALUES(token_expires_at), scopes = VALUES(scopes),
+            status = 'active', status_message = NULL, followers_count = VALUES(followers_count), last_synced_at = NOW(3), connected_by = VALUES(connected_by)`,
+        [st.workspace_id, String(pg.id), String(pg.id), String(pg.username || pg.name).slice(0, 120), String(pg.name).slice(0, 190), pg.picture?.data?.url || null,
+          encrypt(accessToken), encrypt(pg.access_token), expiresIn, scopeText, pg.followers_count ?? pg.fan_count ?? null, req.user.id]
+      );
+      // New comments and messages reach the inbox through the app's webhook. Connecting still succeeds if this fails.
+      let subscribed = true;
+      try { await fb.subscribeApp(pg.id, pg.access_token); } catch (err) { subscribed = false; logger.warn({ err: err.message, pageId: pg.id }, 'Could not subscribe the Page to webhooks'); }
+      await logActivity({ workspaceId: st.workspace_id, userId: req.user.id, category: 'account', action: 'account.connected', entityType: 'social_account', entityId: r.insertId, summary: `Connected Facebook Page ${pg.name}`, meta: { webhookSubscribed: subscribed }, req });
+    }
+    const names = [...pages.map((pg) => pg.name), ...profiles.map((p) => `@${p.username}`)];
+    return back({ connected: pages.length ? 'facebook' : 'instagram', username: names.join(', ') });
   } catch (err) {
     logger.warn({ err: err.message }, 'Instagram connect failed');
     await logActivity({ workspaceId: st.workspace_id, userId: req.user.id, category: 'account', action: 'account.connect_failed', summary: `Instagram connection failed: ${err.message}`, req });
@@ -295,7 +343,7 @@ router.get('/accounts/:id/limits', requireWorkspace('viewer'), ah(async (req, re
   res.json({ used: row.quota_usage ?? 0, total: row.config?.quota_total ?? 100 });
 }));
 
-/** Disconnect: the token is deleted; history (posts, logs) is kept. Reconnecting restores the same account. */
+/** Disconnect: the tokens and the stored comments and messages are deleted; posts and logs are kept. Reconnecting restores the same account. */
 router.delete('/accounts/:id', requireWorkspace('admin'), ah(async (req, res) => {
   const a = await loadAccount(req);
   await query(
@@ -303,7 +351,8 @@ router.delete('/accounts/:id', requireWorkspace('admin'), ah(async (req, res) =>
       WHERE t.social_account_id = ? AND t.status IN ('pending','retrying')`,
     [a.id]
   );
-  await query("UPDATE social_accounts SET status = 'revoked', access_token_enc = NULL, refresh_token_enc = NULL, status_message = 'Disconnected by user' WHERE id = ?", [a.id]);
+  await query("UPDATE social_accounts SET status = 'revoked', access_token_enc = NULL, refresh_token_enc = NULL, page_token_enc = NULL, status_message = 'Disconnected by user' WHERE id = ?", [a.id]);
+  await query('DELETE FROM inbox_threads WHERE social_account_id = ?', [a.id]);
   await logActivity({ workspaceId: req.workspace.id, userId: req.user.id, category: 'account', action: 'account.disconnected', entityType: 'social_account', entityId: a.id, summary: `Disconnected ${a.platform} ${a.username}`, req });
   res.json({ ok: true });
 }));

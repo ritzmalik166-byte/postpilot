@@ -45,6 +45,14 @@ const schema = z.object({
   INSTAGRAM_REDIRECT_URI: z.string().default('http://localhost:3100/api/accounts/instagram/callback'),
   INSTAGRAM_API_VERSION: z.string().default('v23.0'),
   INSTAGRAM_SIMULATOR: bool(false),
+  // Meta webhooks (new comments and messages for the inbox). Callback URL: {APP_URL}/api/webhooks/meta
+  META_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
+
+  // Meta App Review: one account that signs in with a fixed code instead of an SMS (the reviewer cannot receive SMS).
+  REVIEW_LOGIN_EMAIL: z.string().optional(),
+  REVIEW_LOGIN_CODE: z.string().optional(),
+  // Optional last day the fixed code works (YYYY-MM-DD). Empty = until the two settings above are removed.
+  REVIEW_LOGIN_UNTIL: z.string().optional(),
 
   // Google (YouTube upload + Drive read) — one OAuth client for both
   GOOGLE_CLIENT_ID: z.string().optional(),
@@ -100,6 +108,19 @@ if (isProd && env.OTP_DEV_LOG) {
 if (isProd && (!env.OTP_SECRET || env.OTP_SECRET.length < 16)) {
   console.error('OTP_SECRET (16+ random characters) is required in production.');
   process.exit(1);
+}
+
+if (env.REVIEW_LOGIN_EMAIL && !/^\d{6}$/.test(env.REVIEW_LOGIN_CODE || '')) {
+  console.error('REVIEW_LOGIN_CODE must be exactly 6 digits when REVIEW_LOGIN_EMAIL is set.');
+  process.exit(1);
+}
+
+/** True for the single App Review account while its fixed sign-in code is switched on. */
+export function isReviewLogin(email) {
+  if (!env.REVIEW_LOGIN_EMAIL || !env.REVIEW_LOGIN_CODE || !email) return false;
+  if (String(email).trim().toLowerCase() !== env.REVIEW_LOGIN_EMAIL.trim().toLowerCase()) return false;
+  if (env.REVIEW_LOGIN_UNTIL && Date.now() > new Date(`${env.REVIEW_LOGIN_UNTIL}T23:59:59Z`).getTime()) return false;
+  return true;
 }
 
 export const smsConfigured = Boolean(env.SMS_API_URL && env.SMS_API_KEY && env.SMS_SENDER_ID);

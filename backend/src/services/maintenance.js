@@ -5,12 +5,13 @@ import { getAdapter } from '../platforms/index.js';
 import { refreshToken } from '../integrations/instagram/instagram.api.js';
 import { getAccessToken as linkedinToken } from '../integrations/linkedin/linkedin.api.js';
 import { logActivity, notify } from './activity.js';
+import { syncAccountInbox } from './inbox.service.js';
 
 /** Instagram long-lived tokens last 60 days; refresh any expiring within 10 days. */
 async function refreshTokens() {
   const rows = await query(
     `SELECT id, workspace_id, username, access_token_enc FROM social_accounts
-      WHERE platform = 'instagram' AND status = 'active' AND is_simulated = 0
+      WHERE platform IN ('instagram','facebook') AND status = 'active' AND is_simulated = 0
         AND token_expires_at < NOW(3) + INTERVAL 10 DAY`
   );
   for (const a of rows) {
@@ -23,7 +24,7 @@ async function refreshTokens() {
       await logActivity({ workspaceId: a.workspace_id, category: 'account', action: 'account.token_refreshed', entityType: 'social_account', entityId: a.id, summary: `Access token renewed for @${a.username}` });
     } catch (err) {
       await query(`UPDATE social_accounts SET status = 'expired', status_message = ? WHERE id = ?`, [err.message.slice(0, 500), a.id]);
-      await notify(a.workspace_id, { level: 'warning', title: `Reconnect @${a.username}`, body: 'Its Instagram access could not be renewed.', link: '/app/accounts' });
+      await notify(a.workspace_id, { level: 'warning', title: `Reconnect @${a.username}`, body: 'Its Meta access could not be renewed.', link: '/app/accounts' });
       await logActivity({ workspaceId: a.workspace_id, category: 'account', action: 'account.token_expired', entityType: 'social_account', entityId: a.id, summary: `Token refresh failed for @${a.username}: ${err.message}` });
     }
   }
@@ -85,7 +86,7 @@ async function syncAccounts() {
 /** Post insights for the last 30 days, refreshed every 6 hours. */
 async function syncPostMetrics() {
   const rows = await query(
-    `SELECT t.*, p.post_type, a.platform, a.access_token_enc, a.refresh_token_enc, a.token_expires_at, a.is_simulated, a.external_id
+    `SELECT t.*, p.post_type, a.platform, a.access_token_enc, a.refresh_token_enc, a.page_id, a.page_token_enc, a.token_expires_at, a.is_simulated, a.external_id
        FROM post_targets t JOIN posts p ON p.id = t.post_id JOIN social_accounts a ON a.id = t.social_account_id
       WHERE t.status = 'published' AND a.status = 'active' AND t.published_at > NOW(3) - INTERVAL 30 DAY
         AND (t.metrics_synced_at IS NULL OR t.metrics_synced_at < NOW(3) - INTERVAL 6 HOUR)
@@ -95,6 +96,7 @@ async function syncPostMetrics() {
     try {
       const metrics = await getAdapter(t.platform).syncPostMetrics(
         { id: t.social_account_id, access_token_enc: t.access_token_enc, refresh_token_enc: t.refresh_token_enc, token_expires_at: t.token_expires_at,
+          page_id: t.page_id, page_token_enc: t.page_token_enc, platform: t.platform,
           is_simulated: Boolean(t.is_simulated), external_id: t.external_id },
         t, { post_type: t.post_type }
       );
@@ -105,11 +107,24 @@ async function syncPostMetrics() {
   }
 }
 
+/** Safety net behind the Meta webhooks: pull recent comments and messages for Pages and their Instagram accounts. */
+async function syncInboxes() {
+  const rows = await query(
+    `SELECT a.* FROM social_accounts a JOIN workspaces w ON w.id = a.workspace_id
+      WHERE a.status = 'active' AND a.is_simulated = 0 AND w.suspended_at IS NULL
+        AND (a.platform = 'facebook' OR (a.platform = 'instagram' AND a.page_id IS NOT NULL)) LIMIT 200`
+  );
+  for (const a of rows) {
+    try { await syncAccountInbox(a); } catch (err) { logger.warn({ err: err.message, accountId: a.id }, 'Inbox sync failed'); }
+  }
+}
+
 export async function runMaintenance() {
   await refreshTokens();
   await refreshLinkedInTokens();
   await syncAccounts();
   await syncPostMetrics();
+  await syncInboxes();
   await query('DELETE FROM oauth_states WHERE expires_at < NOW(3)');
   await query('DELETE FROM oauth_pending WHERE expires_at < NOW(3)');
   await query('DELETE FROM sessions WHERE expires_at < NOW(3)');

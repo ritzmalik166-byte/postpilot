@@ -12,6 +12,7 @@
     "start": "node src/server.js",
     "worker": "node src/workers/index.js",
     "migrate": "node src/db/migrate.js",
+    "review-user": "node scripts/create-review-user.js",
     "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {

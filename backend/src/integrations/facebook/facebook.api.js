@@ -1,0 +1,130 @@
+import { env } from '../../config/env.js';
+import { request, InstagramError } from '../instagram/instagram.api.js';
+
+/**
+ * Facebook Pages, Messenger, Instagram messaging / comments and Marketing API (read only), all on graph.facebook.com.
+ * Uses the same Meta app and the same Facebook Login for Business sign-in as Instagram.
+ *
+ * Permission used by each group of calls:
+ *   pages_show_list            getPages
+ *   pages_manage_metadata      subscribeApp
+ *   pages_manage_posts         publishFeed / publishPhoto / publishVideo
+ *   pages_read_engagement      getPage, getPagePosts, getPost
+ *   pages_read_user_content    getComments
+ *   pages_manage_engagement    replyToComment
+ *   pages_messaging            getConversations('messenger'), sendMessage
+ *   instagram_manage_messages  getConversations('instagram'), sendMessage
+ *   instagram_manage_comments  getIgComments, replyToIgComment
+ *   read_insights              getPageInsight, getPostInsights
+ *   ads_read                   getAdAccounts, getCampaigns, getInsights
+ * Nothing here creates or edits ads.
+ */
+export { InstagramError as MetaError };
+
+const G = () => `https://graph.facebook.com/${env.INSTAGRAM_API_VERSION}`;
+const get = (path, token, params = {}) => request(`${G()}/${path}`, { params: { ...params, access_token: token } });
+const post = (path, token, params = {}) => request(`${G()}/${path}`, { method: 'POST', params: { ...params, access_token: token } });
+
+const PAGE_FIELDS = 'id,name,username,access_token,picture{url},fan_count,followers_count,instagram_business_account{id,username}';
+
+/** Pages this sign-in granted, each with its own Page access token. */
+export async function getPages(userToken) {
+  const { data } = await get('me/accounts', userToken, { fields: PAGE_FIELDS, limit: 100 });
+  const pages = (data.data || []).filter((p) => p.access_token);
+  if (pages.length) return pages;
+  // Pages owned by a Business Portfolio often don't appear in /me/accounts: read the ids from the token's granular scopes.
+  let scopes = [];
+  try {
+    const { data: dbg } = await request(`${G()}/debug_token`, { params: { input_token: userToken, access_token: `${env.INSTAGRAM_APP_ID}|${env.INSTAGRAM_APP_SECRET}` } });
+    scopes = dbg?.data?.granular_scopes || [];
+  } catch { return []; }
+  const ids = [...new Set(scopes.filter((s) => s.scope.startsWith('pages_')).flatMap((s) => s.target_ids || []))];
+  const out = [];
+  for (const id of ids) {
+    try {
+      const { data: pg } = await get(id, userToken, { fields: PAGE_FIELDS });
+      if (pg?.access_token) out.push(pg);
+    } catch { /* Page not readable with this token */ }
+  }
+  return out;
+}
+
+export const getPage = (pageId, token) => get(pageId, token, { fields: 'id,name,username,picture{url},fan_count,followers_count' });
+
+/** A fresh Page token from the user token (used when the stored Page token stops working). */
+export async function getPageToken(pageId, userToken) {
+  const { data } = await get(pageId, userToken, { fields: 'access_token' });
+  return data.access_token || null;
+}
+
+/** Send this Page's comments and messages to the app's webhook. */
+export const subscribeApp = (pageId, pageToken) => post(`${pageId}/subscribed_apps`, pageToken, { subscribed_fields: 'feed,messages' });
+
+// ---- Publishing --------------------------------------------------------------
+
+export const publishFeed = (pageId, pageToken, fields) => post(`${pageId}/feed`, pageToken, fields);
+export const publishPhoto = (pageId, pageToken, fields) => post(`${pageId}/photos`, pageToken, fields);
+export const publishVideo = (pageId, pageToken, fields) =>
+  request(`https://graph-video.facebook.com/${env.INSTAGRAM_API_VERSION}/${pageId}/videos`, { method: 'POST', params: { ...fields, access_token: pageToken } });
+
+export const getPost = (postId, token, fields = 'id,permalink_url') => get(postId, token, { fields });
+export const getPagePosts = (pageId, pageToken, limit = 10) =>
+  get(`${pageId}/feed`, pageToken, { fields: 'id,message,permalink_url,created_time', limit });
+
+// ---- Comments ----------------------------------------------------------------
+
+/** Comments and replies on a Page post, oldest first. */
+export const getComments = (objectId, pageToken, limit = 100) =>
+  get(`${objectId}/comments`, pageToken, { fields: 'id,message,from{id,name},created_time,parent{id}', filter: 'stream', order: 'chronological', limit });
+
+export const replyToComment = (commentId, pageToken, message) => post(`${commentId}/comments`, pageToken, { message });
+
+export const getIgComments = (mediaId, token, limit = 50) =>
+  get(`${mediaId}/comments`, token, { fields: 'id,text,username,timestamp,from{id,username},replies{id,text,username,timestamp,from{id,username}}', limit });
+
+export const replyToIgComment = (commentId, token, message) => post(`${commentId}/replies`, token, { message });
+
+// ---- Direct messages (Messenger and Instagram) ---------------------------------
+
+/** platform: 'messenger' | 'instagram'. Both are read through the Page. */
+export const getConversations = (pageId, pageToken, platform, limit = 20) =>
+  get(`${pageId}/conversations`, pageToken, {
+    platform, limit,
+    fields: 'id,updated_time,participants,messages.limit(20){id,message,from,created_time}',
+  });
+
+/** A reply to someone who wrote first. messaging_type RESPONSE is only accepted within 24 hours of their last message. */
+export const sendMessage = (pageId, pageToken, recipientId, text) =>
+  post(`${pageId}/messages`, pageToken, {
+    recipient: JSON.stringify({ id: recipientId }),
+    message: JSON.stringify({ text }),
+    messaging_type: 'RESPONSE',
+  });
+
+export const getProfileName = async (scopedId, pageToken) => {
+  try {
+    const { data } = await get(scopedId, pageToken, { fields: 'name,username' });
+    return data.name || data.username || null;
+  } catch { return null; }
+};
+
+// ---- Insights ----------------------------------------------------------------
+
+export const getPageInsight = (pageId, pageToken, metric, { since, until }) =>
+  get(`${pageId}/insights`, pageToken, { metric, period: 'day', since, until });
+
+export const getPostInsights = (postId, pageToken, metrics) => get(`${postId}/insights`, pageToken, { metric: metrics.join(',') });
+
+// ---- Ads reporting (read only) -------------------------------------------------
+
+export const getAdAccounts = (userToken) =>
+  get('me/adaccounts', userToken, { fields: 'account_id,name,currency,account_status,timezone_name', limit: 100 });
+
+export const getCampaigns = (adAccountId, userToken) =>
+  get(`act_${adAccountId}/campaigns`, userToken, { fields: 'id,name,status,effective_status,objective', limit: 200 });
+
+export const getInsights = (adAccountId, userToken, { datePreset, level }) =>
+  get(`act_${adAccountId}/insights`, userToken, {
+    level, date_preset: datePreset, limit: 200,
+    fields: `${level === 'campaign' ? 'campaign_id,campaign_name,' : ''}spend,impressions,reach,clicks,ctr,cpc,cpm`,
+  });

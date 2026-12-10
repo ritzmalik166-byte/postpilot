@@ -21,6 +21,9 @@ import integrationRoutes from './modules/integrations.routes.js';
 import { mcpRouter } from './modules/mcp.routes.js';
 import adminRoutes from './modules/admin.routes.js';
 import profileRoutes from './modules/profile.routes.js';
+import inboxRoutes from './modules/inbox.routes.js';
+import metaRoutes from './modules/meta.routes.js';
+import webhookRoutes from './modules/webhooks.routes.js';
 
 export function createApp() {
   const app = express();
@@ -30,7 +33,8 @@ export function createApp() {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cors({ origin: env.CORS_ORIGINS.split(',').map((s) => s.trim()), credentials: true }));
   app.use(compression());
-  app.use(express.json({ limit: '1mb' }));
+  // Meta signs the exact bytes it sent, so the webhook keeps the raw body to check the signature.
+  app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => { if (req.originalUrl.startsWith('/api/webhooks/')) req.rawBody = buf; } }));
   app.use(cookieParser());
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url.startsWith('/media') || req.url === '/api/health' }, serializers: { req: (req) => ({ method: req.method, url: req.url.replace(/\/mcp\/[^/?]+/, '/mcp/***') }) } }));
 
@@ -45,6 +49,9 @@ export function createApp() {
     }
   });
 
+  // Called by Meta, not by a signed-in user: authenticated by the request signature.
+  app.use('/api/webhooks', webhookRoutes);
+
   app.use('/api/auth', authRoutes);
   app.use('/api/workspaces', requireAuth, workspaceRoutes);
   app.use(['/api/platforms', '/api/accounts'], requireAuth);
@@ -56,6 +63,8 @@ export function createApp() {
   app.use('/api/notifications', requireAuth, notificationRoutes);
   app.use('/api/integrations', requireAuth, integrationRoutes);
   app.use('/api/profile', requireAuth, profileRoutes);
+  app.use('/api/inbox', requireAuth, inboxRoutes);
+  app.use('/api/meta', requireAuth, metaRoutes);
   app.use('/api/admin', requireAuth, requireSuperadmin, adminRoutes);
 
   // ChatGPT connector (MCP). Authenticated by the key in the path, not the session cookie.
