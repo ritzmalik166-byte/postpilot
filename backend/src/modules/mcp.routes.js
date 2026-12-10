@@ -12,11 +12,13 @@ import { zonedToUtc, fmtInTz } from '../utils/time.js';
 import { importFromUrl } from '../services/media.service.js';
 import { createPost } from '../services/posts.service.js';
 import { logActivity } from '../services/activity.js';
+import { detectClient, clientLabel } from '../services/aiClients.js';
 
 /**
- * ChatGPT connector (MCP over Streamable HTTP, stateless).
- * Add in ChatGPT: Settings -> Apps & Connectors -> Create, URL = {PUBLIC_API_URL}/mcp/<key>, no authentication.
+ * AI connector (MCP over Streamable HTTP, stateless). Works with any MCP client: ChatGPT, Claude, Lovable, Cursor, ...
+ * Add it in the tool as a custom connector / MCP server: URL = {PUBLIC_API_URL}/mcp/<key>, no authentication.
  * The key in the URL identifies the workspace; it is created and revoked under Integrations.
+ * The tool names itself in the MCP handshake; that is stored on the link so the app can show which tool is connected.
  */
 
 const appLink = (path) => `${env.APP_URL.replace(/\/$/, '')}${path}`;
@@ -42,6 +44,7 @@ const fileRef = z.union([
 
 function buildServer(key) {
   const ws = { id: key.workspace_id, name: key.workspace_name, tz: key.timezone };
+  const tool = clientLabel(key); // "ChatGPT", "Claude", ...
   const server = new McpServer({ name: 'postpilot', version: '1.0.0' });
 
   server.registerTool('list_accounts', {
@@ -100,7 +103,7 @@ function buildServer(key) {
     const media = [];
     for (const [i, s] of sources.entries()) {
       try {
-        media.push(await importFromUrl(ws.id, key.created_by, s.url, s.name || `chatgpt-${Date.now()}-${i + 1}`));
+        media.push(await importFromUrl(ws.id, key.created_by, s.url, s.name || `${key.client || 'ai'}-${Date.now()}-${i + 1}`));
       } catch (err) {
         return fail(`Could not import media ${i + 1}: ${err.message}`);
       }
@@ -121,9 +124,9 @@ function buildServer(key) {
 
     const body = {
       postType, caption: args.caption || '', firstComment: args.first_comment || null, options: null, title: null,
-      mediaIds: media.map((m) => m.id), accountIds: targets.map((a) => a.id), action, scheduledAt, timezone: ws.tz, label: 'ChatGPT', color: null,
+      mediaIds: media.map((m) => m.id), accountIds: targets.map((a) => a.id), action, scheduledAt, timezone: ws.tz, label: tool.slice(0, 40), color: null,
     };
-    const base = { workspaceId: ws.id, userId: key.created_by, source: 'chatgpt', logMeta: { connector: key.name } };
+    const base = { workspaceId: ws.id, userId: key.created_by, source: key.client === 'chatgpt' ? 'chatgpt' : 'ai', logMeta: { connector: key.name, tool } };
     let post;
     try {
       post = await createPost({ ...base, body });
@@ -209,6 +212,18 @@ export function mcpRouter() {
       await logActivity({ workspaceId: key.workspace_id, userId: key.created_by, category: 'integration', action: 'connector.used', entityType: 'api_key', entityId: key.id, summary: `Connector "${key.name}" called from ${req.get('user-agent')?.slice(0, 60) || 'an MCP client'}`, req });
     }
     query('UPDATE api_keys SET last_used_at = NOW(3) WHERE id = ?', [key.id]).catch(() => {});
+
+    // The handshake says which tool this is. Remember it, so the app shows the right logo and posts get the right label.
+    const init = [req.body].flat().find((m) => m?.method === 'initialize');
+    if (init) {
+      const clientName = String(init.params?.clientInfo?.name || '').trim().slice(0, 80) || null;
+      const client = detectClient(clientName, req.get('user-agent')) || key.client || 'other';
+      await query('UPDATE api_keys SET client = ?, client_name = COALESCE(?, client_name), connected_at = NOW(3) WHERE id = ?', [client, clientName, key.id]);
+      if (!key.connected_at || client !== key.client) {
+        await logActivity({ workspaceId: key.workspace_id, userId: key.created_by, category: 'integration', action: 'connector.connected', entityType: 'api_key', entityId: key.id, summary: `${clientLabel({ client, client_name: clientName })} connected through connector "${key.name}"`, meta: { client, clientName }, req });
+      }
+      Object.assign(key, { client, client_name: clientName || key.client_name });
+    }
 
     const server = buildServer(key);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
