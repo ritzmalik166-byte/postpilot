@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ExternalLink, Pencil, Send, Copy, Trash2, Undo2, CheckCircle2, XCircle, Info, MoreHorizontal, RotateCcw } from 'lucide-react';
+import { ExternalLink, Pencil, Send, Copy, Trash2, Undo2, CheckCircle2, XCircle, Info, MoreHorizontal, RotateCcw, Ban } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { fmtDateTime, relative } from '@/lib/time';
@@ -27,12 +27,13 @@ export function usePostActions() {
 
   const publishNow = m((id) => api(`/posts/${id}/publish-now`, { method: 'POST' }), 'Publishing now. Watch the status update live.');
   const unschedule = m((id) => api(`/posts/${id}/unschedule`, { method: 'POST' }), 'Moved back to drafts');
+  const stop = m((id) => api(`/posts/${id}/stop`, { method: 'POST' }), 'Stopped. Nothing more will be published for this post.');
   const duplicate = m((id) => api(`/posts/${id}/duplicate`, { method: 'POST' }), 'Copied as a new draft');
   const remove = m((id) => api(`/posts/${id}`, { method: 'DELETE' }), 'Post deleted');
   const reschedule = m(({ id, scheduledAt }) => api(`/posts/${id}/schedule`, { method: 'PATCH', body: { scheduledAt } }), 'Rescheduled');
 
   return {
-    publishNow, unschedule, duplicate, remove, reschedule,
+    publishNow, unschedule, stop, duplicate, remove, reschedule,
     edit: (id) => router.push(`/app/compose?edit=${id}`),
     confirmRemove: async (post, after) => {
       const live = post.targets?.some((t) => t.status === 'published');
@@ -59,6 +60,11 @@ export function PostMenu({ post, onDeleted, trigger }) {
           </DropdownMenuItem>
         )}
         {post.status === 'scheduled' && <DropdownMenuItem onSelect={() => a.unschedule.mutate(post.id)}><Undo2 />Move to drafts</DropdownMenuItem>}
+        {(post.status === 'scheduled' || post.status === 'publishing') && (
+          <DropdownMenuItem destructive onSelect={() => {
+            if (window.confirm('Stop this post? Scheduled and retrying uploads are cancelled. Anything already live stays live.')) a.stop.mutate(post.id);
+          }}><Ban />Stop publishing</DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => a.duplicate.mutate(post.id)}><Copy />Duplicate</DropdownMenuItem>
         {permalink && <DropdownMenuItem onSelect={() => window.open(permalink, '_blank', 'noopener')}><ExternalLink />View on Instagram</DropdownMenuItem>}
         <DropdownMenuSeparator />
