@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   Copy, Check, KeyRound, Trash2, FolderPlus, RefreshCw, CalendarClock, FileEdit, AlertTriangle,
-  ChevronDown, ExternalLink, MessageSquareText,
+  ChevronDown, ExternalLink, MessageSquareText, Search, ShieldCheck,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession, useAccounts } from '@/lib/session';
@@ -16,6 +16,7 @@ import {
   Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, Field, Input, Select, Switch, PageHeader, Skeleton, Tabs, TabsList, TabsTrigger, TabsContent,
 } from '@/components/ui';
 import { PlatformIcon, AI_TOOLS, aiToolName } from '@/components/brand';
+import { confirm } from '@/components/confirm';
 
 function CopyBox({ value }) {
   const [copied, setCopied] = useState(false);
@@ -70,6 +71,91 @@ const SETUP = {
 const SETUP_TABS = ['chatgpt', 'claude', 'lovable', 'cursor', 'other'];
 const PICKABLE = ['chatgpt', 'claude', 'lovable', 'cursor', 'gemini', 'perplexity', 'copilot', 'windsurf', 'mistral', 'n8n', 'zapier', 'make', 'replit', 'manus', 'other'];
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const BUILD_MS = 30_000; // the "building" screen stays up at least this long
+
+/**
+ * Tool dropdown with each tool's logo, and a search box.
+ * The list opens in the page flow, not as a floating layer: a floating layer outside a modal cannot be scrolled with the wheel.
+ */
+function ToolPicker({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const box = useRef(null);
+  const shown = PICKABLE.filter((c) => AI_TOOLS[c].toLowerCase().includes(q.trim().toLowerCase()));
+  const close = () => { setOpen(false); setQ(''); };
+  const pick = (c) => { onChange(c); close(); };
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (!box.current?.contains(e.target)) close(); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  return (
+    // Esc closes the list, not the whole dialog
+    <div ref={box} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); e.preventDefault(); close(); } }}>
+      <button type="button" role="combobox" aria-expanded={open} aria-controls="ai-tool-list" aria-label="AI tool" onClick={() => (open ? close() : setOpen(true))}
+        className={cn('flex h-11 w-full items-center gap-2.5 rounded-lg border border-input bg-card px-2.5 text-left text-sm shadow-card transition-colors hover:border-muted-foreground/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/15', open && 'border-primary ring-[3px] ring-primary/15')}>
+        <PlatformIcon platform={value} />
+        <span className="flex-1 font-medium">{AI_TOOLS[value]}</span>
+        <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="mt-1.5 animate-fade-up overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl">
+          <div className="flex items-center gap-2 border-b px-3">
+            <Search className="size-4 shrink-0 text-muted-foreground" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search AI tools" aria-label="Search AI tools"
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (shown[0]) pick(shown[0]); } }}
+              className="h-10 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/80" />
+          </div>
+          <div id="ai-tool-list" role="listbox" aria-label="AI tools" className="max-h-56 overflow-y-auto p-1 scrollbar-thin">
+            {shown.map((c) => (
+              <button key={c} type="button" role="option" aria-selected={c === value} onClick={() => pick(c)}
+                className={cn('flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none', c === value && 'bg-primary/10 font-semibold text-primary')}>
+                <PlatformIcon platform={c} />
+                <span className="flex-1">{AI_TOOLS[c]}</span>
+                {c === value && <Check className="size-4" />}
+              </button>
+            ))}
+            {!shown.length && <p className="px-2 py-4 text-center text-sm text-muted-foreground">No match. Choose “Other AI tool”.</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Shown while a connector link is being made: a glowing orb, the tool's logo, and what is happening. */
+function BuildingConnector({ client }) {
+  const tool = client === 'other' ? 'your AI tool' : AI_TOOLS[client];
+  const steps = ['Creating a private key', 'Locking it to this workspace', `Preparing the PostPilot tools for ${tool}`, 'Setting permissions', 'Running safety checks', 'Almost ready'];
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setStep((i) => Math.min(i + 1, steps.length - 1)), BUILD_MS / steps.length);
+    return () => clearInterval(t);
+  }, [steps.length]);
+  return (
+    <div className="flex flex-col items-center px-2 py-6 text-center" role="status" aria-live="polite">
+      <div className="orb size-32">
+        <div className="orb-core">
+          <span className="orb-blob" style={{ background: '#22d3ee' }} />
+          <span className="orb-blob" style={{ background: '#d946ef', animationDelay: '-1.7s', animationDuration: '6s' }} />
+          <span className="orb-blob" style={{ background: '#6366f1', animationDelay: '-3.1s', animationDuration: '7s' }} />
+          <span className="orb-ring" />
+          <span className="orb-shine" />
+        </div>
+        <span className="absolute inset-0 grid place-items-center"><PlatformIcon platform={client} size="lg" className="shadow-lg ring-2 ring-white/30" /></span>
+      </div>
+      <h3 className="mt-7 font-semibold">Building your {client === 'other' ? 'AI' : AI_TOOLS[client]} connector</h3>
+      <p key={step} className="mt-1 h-5 animate-fade-up text-sm text-muted-foreground">{steps[step]}…</p>
+      <div className="mt-5 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-muted">
+        <div className="h-full origin-left rounded-full bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500" style={{ animation: `build-progress ${BUILD_MS}ms linear both` }} />
+      </div>
+      <p className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck className="size-3.5" />This takes about 30 seconds. Keep this window open.</p>
+    </div>
+  );
+}
+
 function AiConnectorCard() {
   const { workspace } = useSession();
   const qc = useQueryClient();
@@ -84,7 +170,13 @@ function AiConnectorCard() {
   const { data } = useQuery({ queryKey: ['keys', workspace.id], queryFn: () => api('/integrations/keys'), enabled: isAdmin, refetchInterval: 15_000 });
   const refresh = () => qc.invalidateQueries({ queryKey: ['keys', workspace.id] });
   const create = useMutation({
-    mutationFn: () => api('/integrations/keys', { method: 'POST', body: { client, canSchedule, ...(name.trim() && { name: name.trim() }) } }),
+    // A failed request shows its error at once; a successful one keeps the building screen up for the full time.
+    mutationFn: async () => {
+      const started = Date.now();
+      const d = await api('/integrations/keys', { method: 'POST', body: { client, canSchedule, ...(name.trim() && { name: name.trim() }) } });
+      await sleep(Math.max(0, BUILD_MS - (Date.now() - started)));
+      return d;
+    },
     onSuccess: (d) => { setCreated({ ...d, client }); setOpen(false); setName(''); setTab(SETUP[client] ? client : 'other'); refresh(); },
     onError: (e) => toast.error(e.message),
   });
@@ -148,7 +240,7 @@ function AiConnectorCard() {
                   </p>
                   <p className="text-xs text-muted-foreground">{k.can_schedule ? 'Drafts + scheduling' : 'Drafts only'} · {k.last_used_at ? `used ${relative(k.last_used_at)}` : 'never used'} · by {k.created_by_name}</p>
                 </div>
-                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => window.confirm(`Revoke "${k.name}"? ${aiToolName(k)} will stop working with this link.`) && revoke.mutate(k.id)}><Trash2 />Revoke</Button>
+                <Button size="sm" variant="ghost" className="text-destructive" onClick={async () => (await confirm({ title: `Revoke "${k.name}"?`, description: `${aiToolName(k)} will stop working with this link. This cannot be undone.`, confirmLabel: 'Revoke link', danger: true })) && revoke.mutate(k.id)}><Trash2 />Revoke</Button>
               </div>
             ))}
           </div>
@@ -156,21 +248,22 @@ function AiConnectorCard() {
         </div>
       </CardContent>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent title="Create a connector link" description="Anyone with this link can create posts in this workspace. Keep it private.">
+      {/* While the connector is building the dialog cannot be closed (Esc, outside click and the X do nothing). */}
+      <Dialog open={open} onOpenChange={(o) => !create.isPending && setOpen(o)}>
+        <DialogContent title={create.isPending ? 'Building connector' : 'Create a connector link'} description={create.isPending ? 'Your private link will appear here when it is ready.' : 'Anyone with this link can create posts in this workspace. Keep it private.'}>
+          {create.isPending ? <BuildingConnector client={client} /> : (
           <form onSubmit={(e) => { e.preventDefault(); create.mutate(); }} className="space-y-4">
             <Field label="AI tool" hint="If a different tool connects, the logo updates by itself.">
-              <Select value={client} onChange={(e) => setClient(e.target.value)}>
-                {PICKABLE.map((c) => <option key={c} value={c}>{AI_TOOLS[c]}</option>)}
-              </Select>
+              <ToolPicker value={client} onChange={setClient} />
             </Field>
             <Field label="Name" hint="Optional, e.g. whose account uses it"><Input value={name} placeholder={AI_TOOLS[client]} onChange={(e) => setName(e.target.value)} /></Field>
             <label className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm">
               <span><span className="font-medium">Allow scheduling</span><span className="block text-xs text-muted-foreground">Off: the tool can only create drafts for review.</span></span>
               <Switch checked={canSchedule} onCheckedChange={setCanSchedule} />
             </label>
-            <Button type="submit" className="w-full" loading={create.isPending}>Create link</Button>
+            <Button type="submit" className="w-full">Create link</Button>
           </form>
+          )}
         </DialogContent>
       </Dialog>
 
@@ -229,7 +322,7 @@ function SourceRow({ s, tz, isAdmin }) {
         <label className="flex items-center gap-2 text-xs text-muted-foreground"><Switch checked={!!s.enabled} disabled={!isAdmin} onCheckedChange={(v) => update.mutate({ enabled: v })} />Auto</label>
         <Button size="sm" variant="outline" onClick={() => scan.mutate()} loading={scan.isPending}><RefreshCw />Check now</Button>
         <Button size="sm" variant="ghost" onClick={() => setExpanded((e) => !e)}><ChevronDown className={cn('transition-transform', expanded && 'rotate-180')} />History</Button>
-        {isAdmin && <Button size="icon" variant="ghost" className="text-destructive" aria-label="Remove folder" onClick={() => window.confirm('Stop watching this folder? Posts already imported are kept.') && remove.mutate()}><Trash2 /></Button>}
+        {isAdmin && <Button size="icon" variant="ghost" className="text-destructive" aria-label="Remove folder" onClick={async () => (await confirm({ title: 'Stop watching this folder?', description: 'Posts already imported are kept.', confirmLabel: 'Stop watching', danger: true })) && remove.mutate()}><Trash2 /></Button>}
       </div>
       {expanded && (
         <div className="divide-y border-t text-sm">

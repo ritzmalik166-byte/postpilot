@@ -9,6 +9,7 @@ import { Avatar, Badge, Button, Dialog, DialogContent, PageHeader, Select, Skele
 import { PlatformIcon } from '@/components/brand';
 import { StatusBadge } from '@/components/app/bits';
 import { DataTable, Pager, SearchBox, Section, Toolbar, useAdminList, useDebounced, when } from '@/components/admin/kit';
+import { confirm } from '@/components/confirm';
 
 const PLANS = ['free', 'starter', 'pro', 'agency', 'enterprise'];
 const ACCOUNT_TONE = { active: 'success', expired: 'warning', error: 'destructive' };
@@ -37,7 +38,7 @@ function WorkspaceDetail({ id, onClose }) {
               </label>
               {w.suspended_at
                 ? <Button variant="outline" onClick={() => update.mutate({ suspended: false })}><CheckCircle2 />Reactivate</Button>
-                : <Button variant="outline" onClick={() => { if (window.confirm(`Suspend "${w.name}"? Members lose access and its scheduled posts are held until you reactivate it.`)) update.mutate({ suspended: true }); }}><Ban />Suspend</Button>}
+                : <Button variant="outline" onClick={async () => { if (await confirm({ title: `Suspend "${w.name}"?`, description: 'Members lose access and its scheduled posts are held until you reactivate it.', confirmLabel: 'Suspend', danger: true })) update.mutate({ suspended: true }); }}><Ban />Suspend</Button>}
               {w.suspended_at && <Badge tone="destructive">Suspended {when(w.suspended_at)}</Badge>}
             </div>
             <dl className="mb-6 grid grid-cols-2 gap-3 text-sm">

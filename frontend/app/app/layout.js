@@ -19,6 +19,7 @@ import {
   Avatar, Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
   Popover, PopoverTrigger, PopoverContent, Input, Tip,
 } from '@/components/ui';
+import { promptFor } from '@/components/confirm';
 
 const NAV = [
   { section: 'Overview' },
@@ -153,7 +154,7 @@ function BrandSwitcher({ workspaces, workspace, onSwitch, collapsed }) {
           {!list.length && <p className="px-3 py-4 text-center text-sm text-muted-foreground">No brand matches.</p>}
         </div>
         <div className="border-t p-1">
-          <DropdownMenuItem onSelect={() => { const n = window.prompt('Name of the new brand or client'); if (n?.trim()) create.mutate(n.trim()); }} className="font-semibold text-primary">
+          <DropdownMenuItem onSelect={async () => { const n = await promptFor({ title: 'New brand or client', description: 'Each brand gets its own profiles, posts and team.', label: 'Name of the new brand or client', confirmLabel: 'Create brand' }); if (n) create.mutate(n); }} className="font-semibold text-primary">
             <Plus className="!text-primary" />Add a brand
           </DropdownMenuItem>
         </div>

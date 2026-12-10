@@ -7,6 +7,7 @@ import { ShieldCheck, Ban, LogOut, Smartphone, CheckCircle2, UserPlus } from 'lu
 import { api } from '@/lib/api';
 import { Avatar, Badge, Button, Dialog, DialogContent, Field, Input, PageHeader, Select, Skeleton } from '@/components/ui';
 import { DataTable, Pager, SearchBox, Section, Toolbar, useAdminList, useDebounced, when } from '@/components/admin/kit';
+import { confirm } from '@/components/confirm';
 
 function UserDetail({ id, onClose }) {
   const qc = useQueryClient();
@@ -22,7 +23,7 @@ function UserDetail({ id, onClose }) {
     onSuccess: (d) => { toast.success(`Ended ${d.ended} session${d.ended === 1 ? '' : 's'}`); refresh(); },
     onError: (e) => toast.error(e.message),
   });
-  const confirmThen = (msg, fn) => () => { if (window.confirm(msg)) fn(); };
+  const confirmThen = (title, description, confirmLabel, fn, danger = true) => async () => { if (await confirm({ title, description, confirmLabel, danger })) fn(); };
   const u = data?.user;
 
   return (
@@ -44,13 +45,13 @@ function UserDetail({ id, onClose }) {
 
             <div className="mb-6 flex flex-wrap gap-2">
               {u.is_active
-                ? <Button variant="outline" size="sm" onClick={confirmThen(`Block ${u.email}? They are signed out and cannot sign in.`, () => update.mutate({ is_active: false }))}><Ban />Block</Button>
+                ? <Button variant="outline" size="sm" onClick={confirmThen(`Block ${u.email}?`, 'They are signed out and cannot sign in.', 'Block', () => update.mutate({ is_active: false }))}><Ban />Block</Button>
                 : <Button variant="outline" size="sm" onClick={() => update.mutate({ is_active: true })}><CheckCircle2 />Unblock</Button>}
               {u.is_superadmin
-                ? <Button variant="outline" size="sm" onClick={confirmThen(`Remove admin access from ${u.email}?`, () => update.mutate({ is_superadmin: false }))}>Remove admin</Button>
-                : <Button variant="outline" size="sm" onClick={confirmThen(`Give ${u.email} full admin access to every workspace?`, () => update.mutate({ is_superadmin: true }))}><ShieldCheck />Make admin</Button>}
-              <Button variant="outline" size="sm" onClick={confirmThen('Sign this user out on every device?', () => signOut.mutate())}><LogOut />Sign out everywhere</Button>
-              {u.phone && <Button variant="outline" size="sm" onClick={confirmThen('Clear this mobile number? The user must add and verify a new one at the next sign-in.', () => update.mutate({ resetPhone: true }))}><Smartphone />Reset mobile</Button>}
+                ? <Button variant="outline" size="sm" onClick={confirmThen(`Remove admin access from ${u.email}?`, 'They keep their own workspaces.', 'Remove admin', () => update.mutate({ is_superadmin: false }))}>Remove admin</Button>
+                : <Button variant="outline" size="sm" onClick={confirmThen(`Make ${u.email} an admin?`, 'They get full admin access to every workspace.', 'Make admin', () => update.mutate({ is_superadmin: true }), false)}><ShieldCheck />Make admin</Button>}
+              <Button variant="outline" size="sm" onClick={confirmThen('Sign this user out on every device?', 'They need to sign in again everywhere.', 'Sign out everywhere', () => signOut.mutate())}><LogOut />Sign out everywhere</Button>
+              {u.phone && <Button variant="outline" size="sm" onClick={confirmThen('Clear this mobile number?', 'The user must add and verify a new one at the next sign-in.', 'Reset mobile', () => update.mutate({ resetPhone: true }))}><Smartphone />Reset mobile</Button>}
             </div>
 
             <Section title={`Workspaces (${data.workspaces.length})`}>
