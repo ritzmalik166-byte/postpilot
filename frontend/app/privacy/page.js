@@ -14,9 +14,13 @@ export default function PrivacyPage() {
       <h2>1. Information we collect</h2>
       <ul>
         <li><b>Account information:</b> your name, email address, mobile number (for sign-in verification codes), password (stored only as a secure hash), profile photo, company and time zone.</li>
-        <li><b>Connected social accounts:</b> when you connect Instagram (through Meta) or YouTube (through Google), we receive an access token and basic profile details: account ID, username, display name, profile picture, follower and media counts. If you connect Instagram through Facebook, we also receive the list of Facebook Pages you manage, so you can choose the Page linked to your Instagram account.</li>
+        <li><b>Connected social accounts:</b> when you connect Instagram or a Facebook Page (through Meta), YouTube (through Google) or LinkedIn, we receive an access token and basic profile details: account or Page ID, username, display name, profile picture, follower and media counts. When you sign in with Facebook, we receive only the Pages, Instagram accounts and ad accounts you tick on Meta&apos;s screen.</li>
         <li><b>Content you create:</b> captions, titles, descriptions, hashtags, images and videos you upload, and the schedule you set.</li>
-        <li><b>Insights:</b> performance data for your own posts and accounts (reach, impressions, likes, comments, views) and comments on your posts.</li>
+        <li><b>Facebook Page content:</b> the posts on your Page, and the posts, photos and videos you publish to it from PostPilot.</li>
+        <li><b>Comments:</b> comments and replies on your Facebook Page posts and Instagram posts, with the public name or username of the person who wrote them.</li>
+        <li><b>Messages:</b> Messenger conversations with your Facebook Page and direct messages to your Instagram account, with the sender&apos;s name or username and a messaging ID that Meta issues for your Page only.</li>
+        <li><b>Insights:</b> performance data for your own posts, Facebook Pages and Instagram accounts (reach, views, impressions, likes, comments, shares, Page visits, new followers).</li>
+        <li><b>Ads reporting:</b> for the Meta ad accounts you allow, the list of campaigns and their results (amount spent, impressions, reach, clicks and cost per click). We only read this data; we cannot create or change ads.</li>
         <li><b>Google Drive (optional):</b> if you link a Drive folder, we read the list of videos in that folder and download only the files you choose to publish.</li>
         <li><b>Technical data:</b> IP address, browser type, sign-in times and an activity log of actions taken in your workspace, used for security. We use only essential cookies to keep you signed in.</li>
       </ul>
@@ -24,19 +28,34 @@ export default function PrivacyPage() {
       <h2>2. How we use your information</h2>
       <ul>
         <li>To publish the posts, Reels, Stories, carousels and videos you schedule, to the accounts you choose, at the time you choose.</li>
-        <li>To show you analytics and comments for your own accounts.</li>
+        <li>To show comments and messages in your PostPilot inbox, and to send the replies your team writes there. Replies are always written by a person: PostPilot sends no automatic or bulk messages, and a direct message can be answered only within 24 hours of the person writing to you.</li>
+        <li>To show you analytics for your own accounts and Pages, and reports for your own ad campaigns.</li>
         <li>To secure your account (verification codes, session management, audit logs).</li>
         <li>To provide support and send important service messages.</li>
       </ul>
-      <p>We do <b>not</b> sell your data, use it for advertising, or use it to train AI models. We never post anything you have not created or scheduled.</p>
+      <p>We do <b>not</b> sell your data, use it for advertising, or use it to train AI models. We never post or send anything you have not created, scheduled or written. Comments, messages and ads data are shown only to the members of your own workspace.</p>
 
-      <h2>3. Instagram and Meta data</h2>
+      <h2>3. Facebook, Instagram and Meta data</h2>
       <p>
-        We access Instagram professional accounts through the official Instagram Graph API, using only the permissions you grant on Meta&apos;s login screen
-        (basic profile, content publishing, insights and comment management). Our use complies with the{' '}
+        We access Facebook Pages, Instagram professional accounts and Meta ad accounts through Meta&apos;s official APIs, using only the permissions
+        you grant on Meta&apos;s login screen. Each permission is used for one purpose:
+      </p>
+      <ul>
+        <li><b>Listing your Pages and accounts</b> (pages_show_list, instagram_basic, business_management): so you can choose which Page or Instagram account to connect.</li>
+        <li><b>Publishing</b> (pages_manage_posts, instagram_content_publish): to publish the posts you create or schedule.</li>
+        <li><b>Reading Page content and comments</b> (pages_read_engagement, pages_read_user_content, instagram_manage_comments): to show your posts and the comments on them in the inbox.</li>
+        <li><b>Replying to comments</b> (pages_manage_engagement, instagram_manage_comments): to post the replies your team writes.</li>
+        <li><b>Messages</b> (pages_messaging, instagram_manage_messages): to show Messenger and Instagram direct messages in the inbox and send the replies your team writes.</li>
+        <li><b>Notifications of new comments and messages</b> (pages_manage_metadata): to subscribe your Page to updates, so new items reach the inbox quickly.</li>
+        <li><b>Insights</b> (read_insights, instagram_manage_insights): to show performance of your Page, account and posts.</li>
+        <li><b>Ads reporting</b> (ads_read): to show results of your own ad campaigns. Read only.</li>
+      </ul>
+      <p>
+        Our use complies with the{' '}
         <a href="https://developers.facebook.com/terms" target="_blank" rel="noreferrer">Meta Platform Terms</a> and{' '}
         <a href="https://developers.facebook.com/devpolicy/" target="_blank" rel="noreferrer">Developer Policies</a>.
-        You can remove PostPilot&apos;s access at any time from Instagram: Settings → Website permissions → Apps and websites, or from Facebook: Settings &amp; privacy → Settings → Business integrations.
+        We do not use Meta data to build profiles of the people who comment or message, we do not combine it with data from other sources, and we do not share it with anyone outside your workspace.
+        You can remove PostPilot&apos;s access at any time from Facebook: Settings &amp; privacy → Settings → Business integrations, or from Instagram: Settings → Website permissions → Apps and websites.
       </p>
 
       <h2>4. YouTube and Google data</h2>
@@ -56,7 +75,7 @@ export default function PrivacyPage() {
       <h2>5. Sharing</h2>
       <p>We share data only with:</p>
       <ul>
-        <li>Meta and Google, to publish content and fetch insights on your behalf;</li>
+        <li>Meta, Google and LinkedIn, to publish content, send your replies and fetch insights on your behalf;</li>
         <li>service providers that host our servers, database and file storage, under confidentiality obligations;</li>
         <li>the SMS provider that delivers your verification codes (mobile number only);</li>
         <li>authorities, when required by law.</li>
@@ -70,7 +89,8 @@ export default function PrivacyPage() {
 
       <h2>7. Retention</h2>
       <ul>
-        <li>Data for a connected social account is kept while it stays connected. Disconnecting an account deletes its tokens immediately.</li>
+        <li>Data for a connected social account is kept while it stays connected. Disconnecting an account deletes its tokens and the comments and messages stored for it immediately.</li>
+        <li>Page insights and ads reports are read from Meta when you open them and are not stored on our servers.</li>
         <li>Uploaded media and post records are kept until you delete them or your account.</li>
         <li>When you delete your PostPilot account, or we close it under our Terms, we delete your personal data within 30 days, except records we must keep by law.</li>
       </ul>
@@ -79,6 +99,7 @@ export default function PrivacyPage() {
       <p>
         You can access, correct, export or delete your data at any time. Most of this can be done in the app (Profile and Accounts pages).
         For anything else, email {mail}. See <a href="/data-deletion">Data Deletion</a> for step-by-step instructions.
+        If you commented on or messaged a Page or Instagram account that uses PostPilot and want your comment or message removed from our systems, email {mail} with the name of the Page or account and we will delete it within 30 days.
       </p>
 
       <h2>9. Children</h2>

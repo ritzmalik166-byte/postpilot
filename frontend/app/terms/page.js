@@ -11,7 +11,7 @@ export default function TermsPage() {
       </p>
 
       <h2>1. The service</h2>
-      <p>PostPilot lets you plan, schedule and publish content to your own Instagram professional accounts and YouTube channels, and view analytics for them.</p>
+      <p>PostPilot lets you plan, schedule and publish content to your own Instagram professional accounts, Facebook Pages, YouTube channels and LinkedIn Pages, answer comments and messages on them, and view analytics and Meta ads reports for them.</p>
 
       <h2>2. Your account</h2>
       <ul>
@@ -30,7 +30,8 @@ export default function TermsPage() {
       <p>You must not use PostPilot to:</p>
       <ul>
         <li>post spam, misleading, hateful, illegal or infringing content;</li>
-        <li>break the rules of Instagram, Meta, YouTube or Google;</li>
+        <li>break the rules of Meta (Facebook, Instagram, Messenger), YouTube, Google or LinkedIn;</li>
+        <li>send unsolicited, automated or bulk messages to people who comment on or message your Pages and accounts;</li>
         <li>access accounts you are not authorised to manage;</li>
         <li>attack, overload or reverse-engineer the service.</li>
       </ul>
@@ -38,7 +39,7 @@ export default function TermsPage() {
 
       <h2>5. Third-party platforms</h2>
       <p>
-        Publishing depends on Instagram and YouTube. Your use of those platforms is governed by their own terms, including the{' '}
+        Publishing, the inbox and reports depend on Facebook, Instagram, YouTube and LinkedIn. Your use of those platforms is governed by their own terms, including the{' '}
         <a href="https://help.instagram.com/581066165581870" target="_blank" rel="noreferrer">Instagram Terms of Use</a> and the{' '}
         <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube Terms of Service</a>.
         We are not responsible for outages, limits or changes made by those platforms.

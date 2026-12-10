@@ -116,7 +116,13 @@ async function deliver(ch, ip) {
   );
 }
 
-const publicView = (ch, token) => ({
+const REVIEW_PHONE = 'review';
+const isFixed = (ch) => ch.phone === REVIEW_PHONE;
+
+const publicView = (ch, token) => (isFixed(ch) ? {
+  otpRequired: true, challenge: token, purpose: ch.purpose, phone: null, needsPhone: false, fixedCode: true,
+  resendIn: 0, length: OTP_LENGTH,
+} : {
   otpRequired: true,
   challenge: token,
   purpose: ch.purpose,
@@ -125,6 +131,21 @@ const publicView = (ch, token) => ({
   resendIn: RESEND_SECONDS,
   length: OTP_LENGTH,
 });
+
+/**
+ * Sign-in for the App Review account: no SMS is sent, the fixed code from the server settings is the code.
+ * Wrong attempts are limited the same way as SMS codes.
+ */
+export async function startFixedChallenge({ userId, code, req }) {
+  const token = randomToken(32);
+  const r = await query(
+    `INSERT INTO otp_challenges (token_hash, purpose, user_id, phone, expires_at, ip, sends, last_sent_at, code_expires_at)
+     VALUES (?, 'login', ?, ?, NOW(3) + INTERVAL ? MINUTE, ?, 1, NOW(3), NOW(3) + INTERVAL ? MINUTE)`,
+    [sha256(token), userId, REVIEW_PHONE, FLOW_TTL_MIN, req.ip || null, FLOW_TTL_MIN]
+  );
+  await query('UPDATE otp_challenges SET code_hash = ? WHERE id = ?', [codeHash(r.insertId, code), r.insertId]);
+  return publicView({ purpose: 'login', phone: REVIEW_PHONE }, token);
+}
 
 /**
  * Start an OTP flow. For 'add_phone' pass no phone: the code is sent once the user gives a number.
@@ -162,6 +183,7 @@ export async function setPhoneAndSend(token, phone, req) {
 export async function resend(token, req) {
   const ch = await findChallenge(token);
   if (!ch.phone) throw badRequest('Enter your mobile number first.');
+  if (isFixed(ch)) return publicView(ch, token); // no SMS for the review account
   await deliver(ch, req.ip || null);
   return publicView(ch, token);
 }
@@ -171,7 +193,7 @@ export async function verifyCode(token, code) {
   const ch = await findChallenge(token);
   if (!ch.code_hash) throw badRequest('Request a code first.');
   if (new Date(ch.code_expires_at) < new Date()) throw badRequest('This code has expired. Tap “Resend code”.');
-  if (ch.attempts >= MAX_ATTEMPTS) throw tooMany('Too many wrong attempts. Tap “Resend code” for a new one.');
+  if (ch.attempts >= MAX_ATTEMPTS) throw tooMany(isFixed(ch) ? 'Too many wrong attempts. Sign in again.' : 'Too many wrong attempts. Tap “Resend code” for a new one.');
 
   if (!safeEqual(ch.code_hash, codeHash(ch.id, String(code || '').trim()))) {
     await query('UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = ?', [ch.id]);

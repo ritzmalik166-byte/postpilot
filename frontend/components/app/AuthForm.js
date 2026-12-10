@@ -87,7 +87,8 @@ export function OtpStep({ initial, onDone, onBack, buttonVariant = 'brand' }) {
     <form onSubmit={verify} className="space-y-4">
       <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-accent/60 p-4 text-sm">
         <MessageSquareText className="mt-0.5 size-5 shrink-0 text-primary" />
-        <p>We sent a {ch.length}-digit code by SMS to <span className="font-semibold">{ch.phone}</span>. It is valid for 10 minutes.</p>
+        {ch.fixedCode ? <p>Enter the {ch.length}-digit access code provided with this review account. No SMS is sent.</p>
+          : <p>We sent a {ch.length}-digit code by SMS to <span className="font-semibold">{ch.phone}</span>. It is valid for 10 minutes.</p>}
       </div>
       <Field label="Verification code">
         <Input value={code} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, ch.length); setCode(v); }}
@@ -100,9 +101,11 @@ export function OtpStep({ initial, onDone, onBack, buttonVariant = 'brand' }) {
       </Button>
       <div className="flex items-center justify-between text-sm">
         <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground">Back</button>
-        <button type="button" onClick={resendCode} disabled={wait > 0 || busy} className="font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline">
-          {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
-        </button>
+        {!ch.fixedCode && (
+          <button type="button" onClick={resendCode} disabled={wait > 0 || busy} className="font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline">
+            {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
+          </button>
+        )}
       </div>
     </form>
   );

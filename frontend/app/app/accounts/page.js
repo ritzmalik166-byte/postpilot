@@ -24,6 +24,15 @@ const NETWORKS = {
     profileUrl: (a) => `https://instagram.com/${a.username}`,
     footer: <>Needs an Instagram <b>Business</b> or <b>Creator</b> account. Personal accounts can switch for free in the Instagram app. <a className="inline-flex items-center gap-1 text-primary hover:underline" href="https://help.instagram.com/502981923235522" target="_blank" rel="noreferrer">How to switch<ExternalLink className="size-3" /></a></>,
   },
+  facebook: {
+    title: 'Facebook',
+    blurb: 'Facebook Pages you manage. Publish and schedule posts, photos and videos, answer comments and Messenger messages in the inbox, and see Page insights.',
+    tint: 'from-blue-600/10 via-blue-500/5 to-transparent',
+    envVars: ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET', 'INSTAGRAM_CONFIG_ID'],
+    followers: 'followers', items: 'posts',
+    profileUrl: (a) => `https://www.facebook.com/${a.external_id}`,
+    footer: <>Sign in with a Facebook profile that has full control of the Page, and tick the Page on the Facebook screen. Tick the Instagram account linked to the Page too, and it is added at the same time. PostPilot only gets the access you allow there.</>,
+  },
   youtube: {
     title: 'YouTube',
     blurb: 'Upload and schedule videos. Connecting also lets PostPilot read the Google Drive folders you choose, so videos can be imported automatically.',
@@ -55,6 +64,7 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
   const sync = useMutation({ mutationFn: (aid) => api(`/accounts/${aid}/sync`, { method: 'POST' }), onSuccess: () => { refresh(); toast.success('Account refreshed'); }, onError: (e) => toast.error(e.message) });
   const disconnect = useMutation({ mutationFn: (aid) => api(`/accounts/${aid}`, { method: 'DELETE' }), onSuccess: () => { refresh(); toast.success('Disconnected'); }, onError: (e) => toast.error(e.message) });
   const name = (a) => (id === 'instagram' ? `@${a.username}` : a.display_name || a.username);
+  const connectLabel = id === 'facebook' ? (accounts?.length ? 'Add another Facebook Page' : 'Connect Facebook Page') : accounts?.length ? `Add another ${n.title} profile` : `Connect ${n.title}`;
   const liType = (a) => (a.account_type === 'PERSON' ? 'Profile' : 'Page');
 
   return (
@@ -73,7 +83,7 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
             )}
             {(id !== 'instagram' || platform?.facebookLogin !== false) && (
               <Button variant={id === 'instagram' && platform?.instagramLogin ? 'outline' : 'brand'} onClick={() => connect.mutate()} loading={connect.isPending && !connect.variables} disabled={platform && !platform.configured}>
-                <Plus />{id === 'instagram' && platform?.instagramLogin ? 'Via Facebook' : accounts?.length ? `Add another ${n.title} profile` : `Connect ${n.title}`}
+                <Plus />{id === 'instagram' && platform?.instagramLogin ? 'Via Facebook' : connectLabel}
               </Button>
             )}
           </div>
@@ -110,9 +120,10 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
                 {id === 'instagram' && a.account_type && <Badge tone="outline" className="capitalize">{a.account_type.toLowerCase().replace('_', ' ')}</Badge>}
                 {id === 'youtube' && <Badge tone="outline"><HardDrive />Drive access</Badge>}
                 {id === 'linkedin' && <Badge tone="outline">{liType(a)}</Badge>}
+                {id === 'facebook' && <Badge tone="outline">Page</Badge>}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                {id === 'linkedin' ? (a.account_type === 'PERSON' ? 'Personal profile' : `${compact(a.followers_count)} followers`) : `${compact(a.followers_count)} ${n.followers} · ${compact(a.media_count)} ${n.items}`} · synced {a.last_synced_at ? relative(a.last_synced_at) : 'never'}
+                {id === 'facebook' ? `${compact(a.followers_count)} followers` : id === 'linkedin' ? (a.account_type === 'PERSON' ? 'Personal profile' : `${compact(a.followers_count)} followers`) : `${compact(a.followers_count)} ${n.followers} · ${compact(a.media_count)} ${n.items}`} · synced {a.last_synced_at ? relative(a.last_synced_at) : 'never'}
               </p>
               {a.status !== 'active' && a.status_message && <p className="mt-1 text-xs text-destructive">{a.status_message}</p>}
             </div>
@@ -194,8 +205,8 @@ function Accounts() {
 
   return (
     <div>
-      <PageHeader title="Connections" description="Connect the social profiles this brand publishes to. Add as many Instagram, YouTube and LinkedIn profiles as you need." />
-      {['instagram', 'youtube', 'linkedin'].map((id) => (
+      <PageHeader title="Connections" description="Connect the social profiles this brand publishes to. Add as many Instagram, Facebook, YouTube and LinkedIn profiles as you need." />
+      {['instagram', 'facebook', 'youtube', 'linkedin'].map((id) => (
         <NetworkCard key={id} id={id} platform={platforms?.find((p) => p.id === id)} canManage={canManage} onDemo={openDemo}
           accounts={accounts?.filter((a) => a.platform === id)} />
       ))}

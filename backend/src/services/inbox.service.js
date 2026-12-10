@@ -1,0 +1,274 @@
+import { query, one } from '../config/db.js';
+import { logger } from '../config/logger.js';
+import { decrypt } from '../utils/crypto.js';
+import { badRequest, notFound, HttpError } from '../utils/http.js';
+import * as fb from '../integrations/facebook/facebook.api.js';
+import { getRecentMedia } from '../integrations/instagram/instagram.api.js';
+import { pageToken } from '../integrations/facebook/facebook.adapter.js';
+import { logActivity } from './activity.js';
+
+/** Meta only accepts a reply to a direct message within 24 hours of the person's last message. */
+export const DM_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+const clip = (v, n) => (v == null ? null : String(v).slice(0, n));
+const toDate = (v) => {
+  const d = typeof v === 'number' ? new Date(v < 1e12 ? v * 1000 : v) : new Date(v || Date.now());
+  return Number.isNaN(d.getTime()) ? new Date() : d;
+};
+
+/** True when the stored token is a Facebook Login token (Instagram-login "IG…" tokens cannot use these endpoints). */
+const hasFacebookToken = (a) => {
+  try { return Boolean(a.access_token_enc) && !decrypt(a.access_token_enc).startsWith('IG'); } catch { return false; }
+};
+
+/** Find or create a thread. Later calls fill in details that were unknown at first (name, post). */
+export async function upsertThread(account, { kind, externalId, participantId = null, participantName = null, postExternalId = null, postSnippet = null, postPermalink = null }) {
+  const r = await query(
+    `INSERT INTO inbox_threads (workspace_id, social_account_id, kind, external_id, participant_id, participant_name, post_external_id, post_snippet, post_permalink)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id),
+        participant_id = COALESCE(VALUES(participant_id), participant_id), participant_name = COALESCE(VALUES(participant_name), participant_name),
+        post_external_id = COALESCE(VALUES(post_external_id), post_external_id), post_snippet = COALESCE(VALUES(post_snippet), post_snippet),
+        post_permalink = COALESCE(VALUES(post_permalink), post_permalink)`,
+    [account.workspace_id, account.id, kind, String(externalId), participantId ? String(participantId) : null, clip(participantName, 190),
+      postExternalId ? String(postExternalId) : null, clip(postSnippet, 300), clip(postPermalink, 500)]
+  );
+  return r.insertId;
+}
+
+/**
+ * Store one comment or message. Returns true if it was new.
+ * The thread summary only moves forward, so an older item found during a sync never replaces the latest one.
+ */
+export async function addMessage(threadId, { externalId, direction, authorName = null, body = '', sentAt, sentBy = null }) {
+  const at = toDate(sentAt);
+  const r = await query(
+    'INSERT IGNORE INTO inbox_messages (thread_id, external_id, direction, author_name, body, sent_at, sent_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [threadId, clip(externalId, 255), direction, clip(authorName, 190), body || '', at, sentBy]
+  );
+  if (!r.affectedRows) return false;
+  await query(
+    `UPDATE inbox_threads SET
+        last_text = IF(last_at IS NULL OR last_at <= ?, ?, last_text),
+        unread = IF(? = 'in' AND (last_at IS NULL OR last_at <= ?), 1, unread),
+        last_inbound_at = IF(? = 'in', GREATEST(COALESCE(last_inbound_at, ?), ?), last_inbound_at),
+        last_at = GREATEST(COALESCE(last_at, ?), ?)
+      WHERE id = ?`,
+    [at, clip(body, 500), direction, at, direction, at, at, at, at, threadId]
+  );
+  return true;
+}
+
+// ---- Pull: used by "Sync" in the inbox and as a safety net behind the webhooks ---------------
+
+async function syncPageComments(account, token) {
+  const pageId = account.external_id;
+  const { data } = await fb.getPagePosts(pageId, token, 10);
+  let added = 0;
+  for (const p of data.data || []) {
+    const { data: c } = await fb.getComments(p.id, token);
+    const topOf = new Map(); // comment id -> top-level comment id
+    for (const cm of c.data || []) {
+      const top = cm.parent?.id ? (topOf.get(cm.parent.id) || cm.parent.id) : cm.id;
+      topOf.set(cm.id, top);
+      const own = String(cm.from?.id || '') === String(pageId);
+      const threadId = await upsertThread(account, {
+        kind: 'comment', externalId: top,
+        participantId: !cm.parent?.id && !own ? cm.from?.id : null, participantName: !cm.parent?.id && !own ? cm.from?.name || 'Facebook user' : null,
+        postExternalId: p.id, postSnippet: p.message || 'Page post', postPermalink: p.permalink_url,
+      });
+      if (await addMessage(threadId, { externalId: cm.id, direction: own ? 'out' : 'in', authorName: own ? account.display_name : cm.from?.name || 'Facebook user', body: cm.message, sentAt: cm.created_time })) added += 1;
+    }
+  }
+  return added;
+}
+
+async function syncConversations(account, token, platform) {
+  const pageId = account.page_id || account.external_id;
+  const { data } = await fb.getConversations(pageId, token, platform);
+  const isUs = (who) => String(who?.id || '') === String(account.external_id) || String(who?.id || '') === String(pageId)
+    || (who?.username && who.username === account.username);
+  let added = 0;
+  for (const conv of data.data || []) {
+    const other = (conv.participants?.data || []).find((p) => !isUs(p));
+    if (!other?.id) continue;
+    const threadId = await upsertThread(account, { kind: 'dm', externalId: other.id, participantId: other.id, participantName: other.name || other.username || null });
+    for (const m of conv.messages?.data || []) {
+      const own = isUs(m.from);
+      if (await addMessage(threadId, { externalId: m.id, direction: own ? 'out' : 'in', authorName: own ? account.display_name || account.username : other.name || other.username, body: m.message || '[attachment]', sentAt: m.created_time })) added += 1;
+    }
+  }
+  return added;
+}
+
+async function syncIgComments(account) {
+  const token = decrypt(account.access_token_enc);
+  const { data } = await getRecentMedia(account.external_id, token, 10);
+  let added = 0;
+  for (const m of data.data || []) {
+    if (!m.comments_count) continue;
+    const { data: c } = await fb.getIgComments(m.id, token);
+    for (const cm of c.data || []) {
+      const name = cm.from?.username || cm.username || 'Instagram user';
+      const threadId = await upsertThread(account, {
+        kind: 'comment', externalId: cm.id, participantId: cm.from?.id || null, participantName: `@${name}`,
+        postExternalId: m.id, postSnippet: m.caption || 'Instagram post', postPermalink: m.permalink,
+      });
+      if (await addMessage(threadId, { externalId: cm.id, direction: 'in', authorName: `@${name}`, body: cm.text, sentAt: cm.timestamp })) added += 1;
+      for (const rp of cm.replies?.data || []) {
+        const rn = rp.from?.username || rp.username || '';
+        const own = rn === account.username;
+        if (await addMessage(threadId, { externalId: rp.id, direction: own ? 'out' : 'in', authorName: `@${rn}`, body: rp.text, sentAt: rp.timestamp })) added += 1;
+      }
+    }
+  }
+  return added;
+}
+
+/** Pull recent comments and conversations for one account. Each part reports its own error, so one missing permission does not hide the rest. */
+export async function syncAccountInbox(account) {
+  const result = { accountId: account.id, name: account.display_name || account.username, added: 0, errors: [] };
+  const part = async (label, fn) => {
+    try { result.added += await fn(); } catch (err) { result.errors.push(`${label}: ${err.message}`); }
+  };
+  if (account.platform === 'facebook') {
+    const token = await pageToken(account).catch((err) => { result.errors.push(err.message); return null; });
+    if (!token) return result;
+    await part('Comments', () => syncPageComments(account, token));
+    await part('Messenger', () => syncConversations(account, token, 'messenger'));
+  } else if (account.platform === 'instagram' && hasFacebookToken(account)) {
+    await part('Comments', () => syncIgComments(account));
+    if (account.page_id) {
+      const token = await pageToken(account).catch((err) => { result.errors.push(err.message); return null; });
+      if (token) await part('Direct messages', () => syncConversations(account, token, 'instagram'));
+    } else {
+      result.errors.push('Direct messages: reconnect this Instagram account through Facebook and tick its Page to read messages.');
+    }
+  }
+  return result;
+}
+
+export const inboxAccounts = (workspaceId) => query(
+  "SELECT * FROM social_accounts WHERE workspace_id = ? AND platform IN ('facebook','instagram') AND status = 'active' AND is_simulated = 0", [workspaceId]);
+
+export async function syncWorkspace(workspaceId) {
+  const out = [];
+  for (const a of await inboxAccounts(workspaceId)) {
+    if (a.platform === 'instagram' && !hasFacebookToken(a)) continue;
+    out.push(await syncAccountInbox(a));
+  }
+  return out;
+}
+
+// ---- Reply: always written by a person, one thread at a time ------------------------------
+
+export async function loadThread(workspaceId, id) {
+  const t = await one('SELECT * FROM inbox_threads WHERE id = ? AND workspace_id = ?', [id, workspaceId]);
+  if (!t) throw notFound('Conversation not found');
+  return t;
+}
+
+export async function reply({ workspaceId, user, threadId, text, req }) {
+  const thread = await loadThread(workspaceId, threadId);
+  const account = await one("SELECT * FROM social_accounts WHERE id = ? AND status = 'active'", [thread.social_account_id]);
+  if (!account) throw badRequest('This account is disconnected. Reconnect it under Connections.');
+
+  let externalId;
+  try {
+    if (thread.kind === 'dm') {
+      if (!thread.last_inbound_at || Date.now() - new Date(thread.last_inbound_at).getTime() > DM_WINDOW_MS) {
+        throw new HttpError(409, 'Meta only allows a reply within 24 hours of the person\'s last message. You can answer again when they next write.');
+      }
+      const { data } = await fb.sendMessage(account.page_id || account.external_id, await pageToken(account), thread.participant_id, text);
+      externalId = data.message_id;
+    } else if (account.platform === 'facebook') {
+      const { data } = await fb.replyToComment(thread.external_id, await pageToken(account), text);
+      externalId = data.id;
+    } else {
+      const { data } = await fb.replyToIgComment(thread.external_id, decrypt(account.access_token_enc), text);
+      externalId = data.id;
+    }
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    logger.warn({ err: err.message, threadId }, 'Inbox reply failed');
+    throw badRequest(`${account.platform === 'facebook' ? 'Facebook' : 'Instagram'} did not accept the reply: ${err.message}`);
+  }
+
+  await addMessage(thread.id, { externalId: externalId || `local_${Date.now()}`, direction: 'out', authorName: user.name, body: text, sentAt: new Date(), sentBy: user.id });
+  await query('UPDATE inbox_threads SET unread = 0 WHERE id = ?', [thread.id]);
+  await logActivity({
+    workspaceId, userId: user.id, category: 'inbox', action: thread.kind === 'dm' ? 'inbox.message_sent' : 'inbox.comment_replied',
+    entityType: 'inbox_thread', entityId: thread.id, summary: `Replied to ${thread.participant_name || 'a person'} on ${account.platform === 'facebook' ? 'Facebook' : 'Instagram'}`, req,
+  });
+}
+
+// ---- Push: Meta webhooks ---------------------------------------------------------------------
+
+const accountsFor = (platform, externalId) => query(
+  "SELECT * FROM social_accounts WHERE platform = ? AND external_id = ? AND status = 'active' AND is_simulated = 0", [platform, String(externalId)]);
+
+async function onDirectMessage(account, ev) {
+  const m = ev.message;
+  if (!m?.mid) return; // read receipts, reactions, postbacks
+  const echo = Boolean(m.is_echo);
+  const personId = echo ? ev.recipient?.id : ev.sender?.id;
+  if (!personId) return;
+  const existing = await one("SELECT id, participant_name FROM inbox_threads WHERE social_account_id = ? AND kind = 'dm' AND external_id = ?", [account.id, String(personId)]);
+  let name = existing?.participant_name || null;
+  if (!name) name = await pageToken(account).then((t) => fb.getProfileName(personId, t)).catch(() => null);
+  const threadId = await upsertThread(account, { kind: 'dm', externalId: personId, participantId: personId, participantName: name });
+  await addMessage(threadId, {
+    externalId: m.mid, direction: echo ? 'out' : 'in', authorName: echo ? account.display_name || account.username : name,
+    body: m.text || (m.attachments?.length ? '[attachment]' : ''), sentAt: ev.timestamp,
+  });
+}
+
+async function onPageComment(account, v) {
+  if (v.item !== 'comment' || v.verb !== 'add' || !v.comment_id) return;
+  const own = String(v.from?.id || '') === String(account.external_id);
+  const top = !v.parent_id || v.parent_id === v.post_id;
+  let threadExternal = v.comment_id;
+  if (!top) {
+    // A reply: file it under the top-level comment it belongs to.
+    const parent = await one(
+      `SELECT t.external_id FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id
+        WHERE t.social_account_id = ? AND t.kind = 'comment' AND m.external_id = ? LIMIT 1`, [account.id, String(v.parent_id)]);
+    threadExternal = parent?.external_id || v.parent_id;
+  }
+  const threadId = await upsertThread(account, {
+    kind: 'comment', externalId: threadExternal,
+    participantId: top && !own ? v.from?.id : null, participantName: top && !own ? v.from?.name || 'Facebook user' : null,
+    postExternalId: v.post_id, postPermalink: v.post?.permalink_url || null,
+  });
+  await addMessage(threadId, { externalId: v.comment_id, direction: own ? 'out' : 'in', authorName: own ? account.display_name : v.from?.name || 'Facebook user', body: v.message || '', sentAt: v.created_time });
+}
+
+async function onIgComment(account, v) {
+  if (!v?.id) return;
+  const name = v.from?.username || '';
+  const own = name === account.username || String(v.from?.id || '') === String(account.external_id);
+  const threadId = await upsertThread(account, {
+    kind: 'comment', externalId: v.parent_id || v.id,
+    participantId: !v.parent_id && !own ? v.from?.id : null, participantName: !v.parent_id && !own ? `@${name || 'instagram user'}` : null,
+    postExternalId: v.media?.id || null,
+  });
+  await addMessage(threadId, { externalId: v.id, direction: own ? 'out' : 'in', authorName: `@${name}`, body: v.text || '', sentAt: new Date() });
+}
+
+/** Handle one verified webhook delivery. Nothing is ever sent in response to a webhook: replies are written by people in the inbox. */
+export async function handleWebhook(payload) {
+  const platform = payload.object === 'instagram' ? 'instagram' : payload.object === 'page' ? 'facebook' : null;
+  if (!platform) return;
+  for (const entry of payload.entry || []) {
+    for (const account of await accountsFor(platform, entry.id)) {
+      for (const ev of entry.messaging || []) {
+        await onDirectMessage(account, ev).catch((err) => logger.warn({ err: err.message }, 'Webhook message failed'));
+      }
+      for (const ch of entry.changes || []) {
+        const run = platform === 'facebook' && ch.field === 'feed' ? onPageComment(account, ch.value || {})
+          : platform === 'instagram' && ch.field === 'comments' ? onIgComment(account, ch.value || {}) : null;
+        if (run) await run.catch((err) => logger.warn({ err: err.message }, 'Webhook comment failed'));
+      }
+    }
+  }
+}

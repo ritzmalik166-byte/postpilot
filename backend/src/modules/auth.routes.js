@@ -2,13 +2,13 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { env, adminEmails } from '../config/env.js';
+import { env, adminEmails, isReviewLogin } from '../config/env.js';
 import { query, one, transaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { randomToken, sha256 } from '../utils/crypto.js';
 import { ah, parse, conflict, unauthorized, clientInfo } from '../utils/http.js';
 import { logActivity } from '../services/activity.js';
-import { startChallenge, findChallenge, setPhoneAndSend, resend, verifyCode, normalizePhone } from '../services/otp.service.js';
+import { startChallenge, startFixedChallenge, findChallenge, setPhoneAndSend, resend, verifyCode, normalizePhone } from '../services/otp.service.js';
 
 const router = Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
@@ -104,6 +104,10 @@ router.post('/login', authLimiter, ah(async (req, res) => {
     await logActivity({ userId: user?.id ?? null, category: 'auth', action: 'auth.login_failed', summary: `Failed sign-in for ${body.email}`, req });
     throw unauthorized('Email or password is incorrect');
   }
+  if (isReviewLogin(user.email)) {
+    res.status(202).json(await startFixedChallenge({ userId: user.id, code: env.REVIEW_LOGIN_CODE, req }));
+    return;
+  }
   const verified = user.phone && user.phone_verified_at;
   const challenge = await startChallenge({ purpose: verified ? 'login' : 'add_phone', userId: user.id, phone: verified ? user.phone : null, req });
   res.status(202).json(challenge);
@@ -139,7 +143,7 @@ router.post('/otp/verify', otpLimiter, ah(async (req, res) => {
     }
     await startSession(req, res, user.id);
     const ws = await listWorkspaces(user.id);
-    await logActivity({ workspaceId: ws[0]?.id ?? null, userId: user.id, category: 'auth', action: 'auth.login', summary: `${user.name} signed in (OTP verified)`, req });
+    await logActivity({ workspaceId: ws[0]?.id ?? null, userId: user.id, category: 'auth', action: 'auth.login', summary: `${user.name} signed in (${isReviewLogin(user.email) ? 'review access code' : 'OTP verified'})`, req });
     userId = user.id;
   }
   res.json({ user: await one(`SELECT ${USER_FIELDS} FROM users WHERE id = ?`, [userId]), workspaces: await listWorkspaces(userId) });

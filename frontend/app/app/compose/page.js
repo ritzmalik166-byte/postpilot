@@ -21,6 +21,8 @@ import { YouTubePreview } from '@/components/app/YouTubePreview';
 import { ytProblems, YT_TITLE_LIMIT } from '@/lib/youtube';
 import { liProblems, liPostType, LI_TEXT_LIMIT } from '@/lib/linkedin';
 import { LinkedInPreview } from '@/components/app/LinkedInPreview';
+import { fbProblems, FB_TEXT_LIMIT } from '@/lib/facebook';
+import { FacebookPreview } from '@/components/app/FacebookPreview';
 import { MediaPicker, DropArea, useUpload } from '@/components/app/MediaUpload';
 import { useNow, MediaView } from '@/components/app/bits';
 import { countdown } from '@/lib/time';
@@ -31,7 +33,9 @@ const TYPES = [
   { value: 'reel', label: 'Reel', icon: <Film /> },
   { value: 'story', label: 'Story', icon: <CircleDashed /> },
 ];
-const SOON = ['facebook', 'threads', 'tiktok', 'x'];
+const SOON = ['threads', 'tiktok', 'x'];
+// Instagram accounts and Facebook Pages can share one post. YouTube and LinkedIn posts are made on their own.
+const META = ['instagram', 'facebook'];
 const DEFAULT_YT = { privacy: 'public', tags: [], categoryId: '22', madeForKids: false };
 
 function useBestTimes(tz) {
@@ -81,15 +85,19 @@ function Composer() {
   const [tagsText, setTagsText] = useState('');
 
   const active = (accounts || []).filter((a) => a.status === 'active');
-  // A post goes to one network type: Instagram accounts together, or one YouTube channel.
-  const mode = active.find((a) => accountIds.includes(a.id))?.platform || 'instagram';
+  // A post goes to Instagram accounts and Facebook Pages together, or to one YouTube channel, or to LinkedIn.
+  const picked = active.filter((a) => accountIds.includes(a.id)).map((a) => a.platform);
+  const mode = picked.includes('instagram') ? 'instagram' : picked[0] || 'instagram';
   const youtube = mode === 'youtube';
   const linkedin = mode === 'linkedin';
-  const NET = { instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn' };
+  const withInstagram = picked.includes('instagram') || !picked.length;
+  const withFacebook = picked.includes('facebook');
+  const facebookOnly = withFacebook && !picked.includes('instagram');
+  const NET = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', linkedin: 'LinkedIn' };
   const toggleAccount = (a) => setAccountIds((ids) => {
     if (ids.includes(a.id)) return ids.filter((x) => x !== a.id);
     const current = active.find((x) => ids.includes(x.id))?.platform;
-    if (a.platform === 'youtube' || (current && current !== a.platform)) {
+    if (a.platform === 'youtube' || (current && current !== a.platform && !(META.includes(current) && META.includes(a.platform)))) {
       setPostType(a.platform === 'youtube' ? 'video' : 'feed');
       return [a.id];
     }
@@ -110,7 +118,9 @@ function Composer() {
       setAccountIds([first.id]);
       if (first.platform === 'youtube') setPostType('video');
     }
-  }, [accounts]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [accounts]);
+  // Facebook Pages have no story type: fall back to a normal post.
+  useEffect(() => { if (withFacebook && postType === 'story') setPostType('feed'); }, [withFacebook, postType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data: existing, isLoading: loadingPost } = useQuery({ queryKey: ['post', workspace.id, editId], queryFn: () => api(`/posts/${editId}`), enabled: !!editId });
   useEffect(() => {
@@ -133,7 +143,10 @@ function Composer() {
 
   const upload = useUpload((m) => setMedia((cur) => [...cur, ...m].slice(0, 10)));
 
-  const problems = youtube ? ytProblems({ title, caption, media }) : linkedin ? liProblems({ caption, media }) : igProblems({ postType, caption, firstComment: withComment ? firstComment : '', media });
+  const problems = youtube ? ytProblems({ title, caption, media }) : linkedin ? liProblems({ caption, media }) : [
+    ...(withInstagram ? igProblems({ postType, caption, firstComment: withComment ? firstComment : '', media }) : []),
+    ...(withFacebook ? fbProblems({ postType, caption, media }).map((e) => (withInstagram ? `Facebook: ${e}` : e)) : []),
+  ];
   if (!accountIds.length) problems.unshift('Choose an account to post to.');
   const scheduledAt = date && time ? zonedToUtc(date, time, tz) : null;
   if (when === 'schedule' && scheduledAt && scheduledAt.getTime() < now - 30_000) problems.push('That time has already passed.');
@@ -191,7 +204,7 @@ function Composer() {
                     <button key={a.id} type="button" onClick={() => toggleAccount(a)}
                       className={cn('flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm transition', on ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'opacity-60 hover:opacity-100')}>
                       <span className="relative"><Avatar src={a.avatar_url} name={a.username} className="size-7" /><PlatformIcon platform={a.platform} size="sm" className="absolute -bottom-1 -right-1 size-3.5 rounded-full ring-2 ring-card" /></span>
-                      {a.platform === 'instagram' ? '@' : ''}{a.platform === 'linkedin' ? a.display_name || a.username : a.username}{a.is_simulated ? <Badge tone="outline">demo</Badge> : null}
+                      {a.platform === 'instagram' ? '@' : ''}{['linkedin', 'facebook'].includes(a.platform) ? a.display_name || a.username : a.username}{a.is_simulated ? <Badge tone="outline">demo</Badge> : null}
                     </button>
                   );
                 })}
@@ -211,7 +224,7 @@ function Composer() {
               <h2 className="text-sm font-semibold">Content</h2>
               {youtube ? <Badge tone="outline"><Film />YouTube video · one file</Badge>
                 : linkedin ? <Badge tone="outline"><Images />LinkedIn · text, images or one video</Badge>
-                : <Segmented value={postType} onChange={setPostType} options={TYPES} />}
+                : <Segmented value={postType} onChange={setPostType} options={facebookOnly ? TYPES.filter((t) => t.value !== 'story') : TYPES} />}
             </div>
             {media.length > 0 && (
               <div className="flex flex-wrap gap-3">
@@ -244,13 +257,14 @@ function Composer() {
                 <p className={cn('text-xs text-muted-foreground', title.length > YT_TITLE_LIMIT && 'font-semibold text-destructive')}>{title.length} / {YT_TITLE_LIMIT}</p>
               </Field>
             )}
-            <Field label={youtube ? 'Description' : linkedin ? 'Post text' : 'Caption'}>
+            <Field label={youtube ? 'Description' : linkedin || facebookOnly ? 'Post text' : 'Caption'}>
               <Textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={7} placeholder="Write a caption… use #hashtags and @mentions"
                 disabled={!youtube && postType === 'story'} className={!youtube && postType === 'story' ? 'opacity-60' : ''} />
             </Field>
             <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
               {youtube ? <span>{new TextEncoder().encode(caption).length} / 5000 bytes</span>
                 : linkedin ? <span className={cn(caption.length > LI_TEXT_LIMIT && 'font-semibold text-destructive')}>{caption.length} / {LI_TEXT_LIMIT} characters · #hashtags stay clickable</span>
+                : facebookOnly ? <span className={cn(caption.length > FB_TEXT_LIMIT && 'font-semibold text-destructive')}>{caption.length} / {FB_TEXT_LIMIT} characters · a Facebook post can be text only</span>
                 : postType === 'story' ? <span>Instagram stories have no caption.</span> : (
                 <>
                   <span className={cn(caption.length > IG_CAPTION_LIMIT && 'font-semibold text-destructive')}>{caption.length} / {IG_CAPTION_LIMIT} characters</span>
@@ -352,12 +366,13 @@ function Composer() {
           </div>
           <div className="rounded-2xl bg-muted/50 p-6">
             {linkedin ? <LinkedInPreview account={previewAcc} media={media} caption={caption} />
+              : previewAcc?.platform === 'facebook' ? <FacebookPreview account={previewAcc} media={media} caption={caption} />
               : youtube
               ? <YouTubePreview account={previewAcc} media={media} title={title} caption={caption} options={{ ...ytOptions, tags: ytTags }} scheduledAt={when === 'schedule' ? scheduledAt : null} tz={tz} />
               : <InstagramPreview account={previewAcc} postType={postType} media={media} caption={postType === 'story' ? '' : caption} firstComment={withComment ? firstComment : ''} />}
           </div>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            {previewAcc?.is_simulated ? <><Lock className="size-3" />Demo account: publishing is simulated</> : <><Globe className="size-3" />Publishes through the official {NET[mode] || 'Instagram'} API</>}
+            {previewAcc?.is_simulated ? <><Lock className="size-3" />Demo account: publishing is simulated</> : <><Globe className="size-3" />Publishes through the official {NET[previewAcc?.platform] || NET[mode] || 'Instagram'} API</>}
           </p>
         </div>
       </div>

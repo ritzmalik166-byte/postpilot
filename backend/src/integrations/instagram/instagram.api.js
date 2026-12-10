@@ -29,7 +29,7 @@ export class InstagramError extends Error {
   }
 }
 
-async function request(url, { method = 'GET', params = {}, form = null } = {}) {
+export async function request(url, { method = 'GET', params = {}, form = null } = {}) {
   const u = new URL(url);
   if (method === 'GET') for (const [k, v] of Object.entries(params)) if (v != null) u.searchParams.set(k, v);
   const body = method === 'GET' ? undefined : new URLSearchParams(Object.entries(form || params).filter(([, v]) => v != null));

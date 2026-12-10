@@ -1,0 +1,95 @@
+import { Router } from 'express';
+import { one, query } from '../config/db.js';
+import { requireWorkspace } from '../middleware/auth.js';
+import { ah, badRequest, notFound } from '../utils/http.js';
+import { decrypt } from '../utils/crypto.js';
+import * as fb from '../integrations/facebook/facebook.api.js';
+import { pageToken } from '../integrations/facebook/facebook.adapter.js';
+
+const router = Router();
+
+// Meta has renamed Page metrics several times. Each one is requested on its own, and the ones this API version
+// no longer serves are left out instead of failing the whole report.
+const PAGE_METRICS = [
+  ['page_impressions_unique', 'Reach'],
+  ['page_media_view', 'Views'],
+  ['page_post_engagements', 'Post engagements'],
+  ['page_views_total', 'Page visits'],
+  ['page_daily_follows_unique', 'New followers'],
+];
+
+/** Facebook Page insights (read_insights): daily series and totals. */
+router.get('/pages/:id/insights', requireWorkspace('viewer'), ah(async (req, res) => {
+  const days = Math.min(Math.max(parseInt(req.query.days, 10) || 28, 1), 90);
+  const account = await one("SELECT * FROM social_accounts WHERE id = ? AND workspace_id = ? AND platform = 'facebook' AND status = 'active'", [req.params.id, req.workspace.id]);
+  if (!account) throw notFound('Facebook Page not found');
+  const token = await pageToken(account);
+  const until = Math.floor(Date.now() / 1000);
+  const since = until - days * 86_400;
+
+  const metrics = [];
+  let lastError = null;
+  for (const [metric, label] of PAGE_METRICS) {
+    try {
+      const { data } = await fb.getPageInsight(account.external_id, token, metric, { since, until });
+      const values = (data.data?.[0]?.values || []).map((v) => ({ date: String(v.end_time).slice(0, 10), value: Number(v.value) || 0 }));
+      if (data.data?.length) metrics.push({ metric, label, total: values.reduce((n, v) => n + v.value, 0), values });
+    } catch (err) {
+      lastError = err.message;
+      if (err.tokenInvalid) throw badRequest('Facebook rejected the access token. Reconnect the Page under Connections.');
+    }
+  }
+  if (!metrics.length && lastError) throw badRequest(`Facebook did not return insights for this Page: ${lastError}`);
+  res.json({ days, metrics });
+}));
+
+/** The Facebook Login token of this workspace, for ads reporting. */
+async function adsToken(workspaceId) {
+  const rows = await query(
+    "SELECT access_token_enc FROM social_accounts WHERE workspace_id = ? AND platform IN ('facebook','instagram') AND status = 'active' AND is_simulated = 0 AND access_token_enc IS NOT NULL ORDER BY platform, id",
+    [workspaceId]);
+  for (const r of rows) {
+    const t = decrypt(r.access_token_enc);
+    if (!t.startsWith('IG')) return t;
+  }
+  throw badRequest('Connect a Facebook Page first (Connections → Facebook) and allow ads reporting on the Facebook screen.');
+}
+
+const adsError = (err) => badRequest(`Meta did not return ads data: ${err.message}`);
+
+/** Ad accounts this login can read (ads_read). */
+router.get('/ads/accounts', requireWorkspace('viewer'), ah(async (req, res) => {
+  const token = await adsToken(req.workspace.id);
+  try {
+    const { data } = await fb.getAdAccounts(token);
+    res.json({ accounts: (data.data || []).map((a) => ({ id: a.account_id, name: a.name, currency: a.currency, active: a.account_status === 1, timezone: a.timezone_name })) });
+  } catch (err) { throw adsError(err); }
+}));
+
+const PRESETS = new Set(['today', 'yesterday', 'last_7d', 'last_14d', 'last_30d', 'last_90d', 'this_month', 'last_month']);
+const num = (v) => (v == null ? null : Number(v));
+const row = (r = {}) => ({ spend: num(r.spend) ?? 0, impressions: num(r.impressions) ?? 0, reach: num(r.reach) ?? 0, clicks: num(r.clicks) ?? 0, ctr: num(r.ctr), cpc: num(r.cpc), cpm: num(r.cpm) });
+
+/** Read-only report: account totals and one row per campaign. PostPilot never creates or edits ads. */
+router.get('/ads/accounts/:id/report', requireWorkspace('viewer'), ah(async (req, res) => {
+  if (!/^\d{1,30}$/.test(req.params.id)) throw badRequest('Invalid ad account');
+  const preset = PRESETS.has(req.query.preset) ? req.query.preset : 'last_30d';
+  const token = await adsToken(req.workspace.id);
+  try {
+    const [{ data: campaigns }, { data: perCampaign }, { data: total }] = await Promise.all([
+      fb.getCampaigns(req.params.id, token),
+      fb.getInsights(req.params.id, token, { datePreset: preset, level: 'campaign' }),
+      fb.getInsights(req.params.id, token, { datePreset: preset, level: 'account' }),
+    ]);
+    const stats = new Map((perCampaign.data || []).map((r) => [r.campaign_id, row(r)]));
+    res.json({
+      preset,
+      summary: row(total.data?.[0]),
+      campaigns: (campaigns.data || [])
+        .map((c) => ({ id: c.id, name: c.name, status: c.effective_status || c.status, objective: c.objective, ...(stats.get(c.id) || row()) }))
+        .sort((a, b) => b.spend - a.spend),
+    });
+  } catch (err) { throw adsError(err); }
+}));
+
+export default router;

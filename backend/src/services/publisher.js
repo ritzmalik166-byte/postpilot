@@ -39,7 +39,7 @@ export async function processTargets(postId) {
   if (!post) return;
   const media = await loadPostMedia(postId);
   const targets = await query(
-    `SELECT t.*, a.platform, a.external_id, a.access_token_enc, a.refresh_token_enc, a.token_expires_at, a.is_simulated, a.status AS account_status, a.username
+    `SELECT t.*, a.platform, a.external_id, a.access_token_enc, a.refresh_token_enc, a.page_id, a.page_token_enc, a.token_expires_at, a.is_simulated, a.status AS account_status, a.username
        FROM post_targets t JOIN social_accounts a ON a.id = t.social_account_id
       WHERE t.post_id = ? AND (t.status = 'pending' OR (t.status = 'retrying' AND t.next_attempt_at <= NOW(3)))`,
     [postId]
@@ -67,6 +67,7 @@ async function publishTarget(post, t, media) {
   const account = {
     id: t.social_account_id, platform: t.platform, external_id: t.external_id,
     access_token_enc: t.access_token_enc, refresh_token_enc: t.refresh_token_enc, token_expires_at: t.token_expires_at,
+    page_id: t.page_id, page_token_enc: t.page_token_enc,
     is_simulated: Boolean(t.is_simulated), username: t.username,
   };
 
@@ -113,7 +114,7 @@ async function publishTarget(post, t, media) {
 
     if (err.tokenInvalid) {
       await query(`UPDATE social_accounts SET status = 'expired', status_message = ? WHERE id = ?`, [err.message.slice(0, 500), t.social_account_id]);
-      await notify(post.workspace_id, { level: 'error', title: `@${t.username} was disconnected`, body: `${{ instagram: 'Instagram', youtube: 'Google', linkedin: 'LinkedIn' }[t.platform] || 'The network'} rejected the access token. Reconnect the account.`, link: '/app/accounts' });
+      await notify(post.workspace_id, { level: 'error', title: `@${t.username} was disconnected`, body: `${{ instagram: 'Instagram', facebook: 'Facebook', youtube: 'Google', linkedin: 'LinkedIn' }[t.platform] || 'The network'} rejected the access token. Reconnect the account.`, link: '/app/accounts' });
     }
 
     const retry = err.retryable && attempt < env.PUBLISH_MAX_ATTEMPTS;

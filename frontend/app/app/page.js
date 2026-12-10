@@ -16,16 +16,18 @@ import { InstagramInsights } from '@/components/app/InstagramInsights';
 
 const ROADMAP = [
   { label: 'Instagram scheduling, timer, logs', status: 'Live', icons: ['instagram'] },
+  { label: 'Facebook Pages, inbox and Meta ads reporting', status: 'Live', icons: ['facebook'] },
+  { label: 'LinkedIn Pages and profiles', status: 'Live', icons: ['linkedin'] },
   { label: 'YouTube + Google Drive auto-import', status: 'Live', icons: ['youtube', 'gdrive'] },
   { label: 'ChatGPT connector', status: 'Live', icons: ['chatgpt'] },
   { label: 'Team invites and approval links', status: 'Phase 2' },
-  { label: 'Facebook, LinkedIn, Threads', status: 'Phase 2', icons: ['facebook', 'linkedin', 'threads'] },
+  { label: 'Threads', status: 'Phase 2', icons: ['threads'] },
   { label: 'Billing (Razorpay + GST invoices)', status: 'Phase 2' },
   { label: 'TikTok, X, Pinterest, Google Business', status: 'Phase 3', icons: ['tiktok', 'x', 'pinterest', 'gbp'] },
   { label: 'White-label reports and client portal', status: 'Phase 3' },
 ];
-const STACK = ['instagram', 'youtube', 'linkedin', 'gdrive', 'chatgpt'];
-const STACK_NAMES = { instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn', gdrive: 'Google Drive', chatgpt: 'ChatGPT' };
+const STACK = ['instagram', 'facebook', 'youtube', 'linkedin', 'gdrive', 'chatgpt'];
+const STACK_NAMES = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', linkedin: 'LinkedIn', gdrive: 'Google Drive', chatgpt: 'ChatGPT' };
 
 export default function Dashboard() {
   const { user, workspace } = useSession();
@@ -63,8 +65,8 @@ export default function Dashboard() {
         <Card className="flex flex-col items-start gap-4 border-primary/30 bg-accent/60 p-5 sm:flex-row sm:items-center">
           <div className="rounded-xl bg-primary p-3 text-primary-foreground"><Link2 className="size-5" /></div>
           <div className="flex-1">
-            <h2 className="font-bold">Connect Instagram or YouTube to get started</h2>
-            <p className="text-sm text-muted-foreground">Instagram Business/Creator accounts or a YouTube channel. It takes about a minute.</p>
+            <h2 className="font-bold">Connect a profile to get started</h2>
+            <p className="text-sm text-muted-foreground">An Instagram Business/Creator account, a Facebook Page, a YouTube channel or LinkedIn. It takes about a minute.</p>
           </div>
           <Button asChild variant="brand"><Link href="/app/accounts">Connect a profile<ArrowRight /></Link></Button>
         </Card>
