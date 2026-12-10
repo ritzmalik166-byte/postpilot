@@ -149,11 +149,11 @@ async function savePost(conn, wsId, userId, body, platforms, existingId = null, 
 
 const ACTION = { draft: 'drafted', schedule: 'scheduled', publish_now: 'publish_now' };
 const VERB = { draft: 'Saved draft', schedule: 'Scheduled', publish_now: 'Publishing now' };
-const SOURCE = { chatgpt: ' (via ChatGPT)', drive: ' (from Google Drive)' };
+const SOURCE = { chatgpt: ' (via ChatGPT)', ai: ' (via AI connector)', drive: ' (from Google Drive)' };
 
 const snippet = (body) => (body.title || body.caption || '').slice(0, 60) || `${body.postType} post`;
 
-/** Create a post from the app, the ChatGPT connector or the Drive importer. */
+/** Create a post from the app, an AI connector or the Drive importer. */
 export async function createPost({ workspaceId, userId, body, req = null, source = 'app', externalRef = null, logMeta = {} }) {
   const { platforms } = await checkPost(workspaceId, body, { strict: body.action !== 'draft' });
   const id = await transaction((conn) => savePost(conn, workspaceId, userId, body, platforms, null, { source, externalRef }));

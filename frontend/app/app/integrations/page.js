@@ -13,9 +13,9 @@ import { useSession, useAccounts } from '@/lib/session';
 import { relative, fmtDateTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import {
-  Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, Field, Input, Select, Switch, PageHeader, Skeleton,
+  Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, Field, Input, Select, Switch, PageHeader, Skeleton, Tabs, TabsList, TabsTrigger, TabsContent,
 } from '@/components/ui';
-import { PlatformIcon } from '@/components/brand';
+import { PlatformIcon, AI_TOOLS, aiToolName } from '@/components/brand';
 
 function CopyBox({ value }) {
   const [copied, setCopied] = useState(false);
@@ -29,46 +29,99 @@ function CopyBox({ value }) {
   );
 }
 
-// ---- ChatGPT ------------------------------------------------------------------
+// ---- AI connector (ChatGPT, Claude, Lovable and any other MCP tool) -------------
 
-function ChatGptCard() {
+const B = ({ children }) => <b className="text-foreground">{children}</b>;
+const FIRST = 'Create a connector link here and copy it.';
+// How to add the link in each tool. Menu names are the tools' own and can change; the link and "no authentication" stay the same.
+const SETUP = {
+  chatgpt: [
+    FIRST,
+    <>In ChatGPT open <B>Settings → Apps &amp; Connectors → Advanced</B> and turn on <B>Developer mode</B>.</>,
+    <>Click <B>Create</B>, name it <B>PostPilot</B>, paste the link as the <B>MCP server URL</B>, and choose <B>No authentication</B>.</>,
+    <>In a chat, pick PostPilot from the <B>+</B> menu → <B>Developer mode</B>.</>,
+  ],
+  claude: [
+    FIRST,
+    <>In Claude open <B>Settings → Connectors</B> and click <B>Add custom connector</B>.</>,
+    <>Name it <B>PostPilot</B>, paste the link as the <B>Remote MCP server URL</B>, and click <B>Add</B>. Leave the OAuth fields empty.</>,
+    <>In a chat, turn PostPilot on from the <B>+</B> menu → <B>Connectors</B>.</>,
+    <>Claude Code: run <code className="rounded bg-muted px-1 py-0.5 text-xs">claude mcp add --transport http postpilot &lt;link&gt;</code>.</>,
+  ],
+  lovable: [
+    FIRST,
+    <>In Lovable open <B>Settings → Connectors</B> and add a <B>custom MCP server</B>.</>,
+    <>Name it <B>PostPilot</B>, paste the link as the <B>server URL</B>, and choose <B>no authentication</B>.</>,
+    <>Ask the Lovable agent to use PostPilot in your prompt.</>,
+  ],
+  cursor: [
+    FIRST,
+    <>In Cursor open <B>Settings → MCP</B> and click <B>Add new MCP server</B>.</>,
+    <>Add <code className="rounded bg-muted px-1 py-0.5 text-xs">{'"postpilot": { "url": "<link>" }'}</code> under <B>mcpServers</B> and save.</>,
+    <>Ask the agent to use PostPilot in your prompt.</>,
+  ],
+  other: [
+    FIRST,
+    <>In the tool, look for <B>Connectors</B>, <B>MCP servers</B> or <B>Custom tools</B> and add a new <B>remote MCP server</B>.</>,
+    <>Paste the link as the <B>server URL</B>. Transport: <B>Streamable HTTP</B>. Authentication: <B>none</B> (the link is the key).</>,
+    <>The tool's logo appears here the first time it connects.</>,
+  ],
+};
+const SETUP_TABS = ['chatgpt', 'claude', 'lovable', 'cursor', 'other'];
+const PICKABLE = ['chatgpt', 'claude', 'lovable', 'cursor', 'gemini', 'perplexity', 'copilot', 'windsurf', 'mistral', 'n8n', 'zapier', 'make', 'replit', 'manus', 'other'];
+
+function AiConnectorCard() {
   const { workspace } = useSession();
   const qc = useQueryClient();
   const isAdmin = ['owner', 'admin'].includes(workspace.role);
   const [created, setCreated] = useState(null);
-  const [name, setName] = useState('ChatGPT');
+  const [client, setClient] = useState('chatgpt');
+  const [name, setName] = useState('');
   const [canSchedule, setCanSchedule] = useState(true);
   const [open, setOpen] = useState(false);
-  const { data } = useQuery({ queryKey: ['keys', workspace.id], queryFn: () => api('/integrations/keys'), enabled: isAdmin });
+  const [tab, setTab] = useState('chatgpt');
+  // Refetch while the page is open, so a tool's logo shows up soon after it connects.
+  const { data } = useQuery({ queryKey: ['keys', workspace.id], queryFn: () => api('/integrations/keys'), enabled: isAdmin, refetchInterval: 15_000 });
   const refresh = () => qc.invalidateQueries({ queryKey: ['keys', workspace.id] });
   const create = useMutation({
-    mutationFn: () => api('/integrations/keys', { method: 'POST', body: { name, canSchedule } }),
-    onSuccess: (d) => { setCreated(d); setOpen(false); refresh(); },
+    mutationFn: () => api('/integrations/keys', { method: 'POST', body: { client, canSchedule, ...(name.trim() && { name: name.trim() }) } }),
+    onSuccess: (d) => { setCreated({ ...d, client }); setOpen(false); setName(''); setTab(SETUP[client] ? client : 'other'); refresh(); },
     onError: (e) => toast.error(e.message),
   });
   const revoke = useMutation({ mutationFn: (id) => api(`/integrations/keys/${id}`, { method: 'DELETE' }), onSuccess: () => { refresh(); toast.success('Link revoked'); }, onError: (e) => toast.error(e.message) });
   const live = data?.keys.filter((k) => !k.revoked_at) || [];
+  // ChatGPT first, then every other tool that has connected through a live link.
+  const logos = ['chatgpt', ...new Set(live.filter((k) => k.connected_at && k.client && k.client !== 'chatgpt').map((k) => k.client))];
 
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-4 border-b bg-gradient-to-r from-emerald-500/10 to-transparent p-5 sm:flex-row sm:items-center">
-        <PlatformIcon platform="chatgpt" size="lg" />
+        <div className="flex shrink-0 items-center gap-1.5">
+          {logos.slice(0, 5).map((c) => <span key={c} title={AI_TOOLS[c] || 'AI tool'}><PlatformIcon platform={c} size="lg" /></span>)}
+          {logos.length > 5 && <span className="text-sm font-semibold text-muted-foreground">+{logos.length - 5}</span>}
+        </div>
         <div className="flex-1">
-          <div className="flex items-center gap-2"><h2 className="font-semibold">ChatGPT connector</h2><Badge tone="success">Live</Badge></div>
-          <p className="text-sm text-muted-foreground">Write Instagram posts in ChatGPT and send them straight into PostPilot, with images, as drafts or scheduled.</p>
+          <div className="flex items-center gap-2"><h2 className="font-semibold">AI connector</h2><Badge tone="success">Live</Badge></div>
+          <p className="text-sm text-muted-foreground">Write Instagram posts in ChatGPT, Claude, Lovable or any AI tool that supports MCP, and send them straight into PostPilot, with images, as drafts or scheduled.</p>
         </div>
         {isAdmin && <Button variant="brand" onClick={() => setOpen(true)}><KeyRound />Create connector link</Button>}
       </div>
 
       <CardContent className="grid gap-6 pt-5 lg:grid-cols-2">
         <div>
-          <h3 className="mb-2 text-sm font-semibold">Set up in ChatGPT (once)</h3>
-          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
-            <li>Create a connector link here and copy it.</li>
-            <li>In ChatGPT open <b className="text-foreground">Settings → Apps &amp; Connectors → Advanced</b> and turn on <b className="text-foreground">Developer mode</b>.</li>
-            <li>Click <b className="text-foreground">Create</b>, name it <b className="text-foreground">PostPilot</b>, paste the link as the <b className="text-foreground">MCP server URL</b>, and choose <b className="text-foreground">No authentication</b>.</li>
-            <li>In a chat, pick PostPilot from the <b className="text-foreground">+</b> menu → <b className="text-foreground">Developer mode</b>.</li>
-          </ol>
+          <h3 className="mb-2 text-sm font-semibold">Set up (once per tool)</h3>
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList>
+              {SETUP_TABS.map((c) => <TabsTrigger key={c} value={c}><PlatformIcon platform={c} size="sm" />{c === 'other' ? 'Other tools' : AI_TOOLS[c]}</TabsTrigger>)}
+            </TabsList>
+            {SETUP_TABS.map((c) => (
+              <TabsContent key={c} value={c}>
+                <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
+                  {SETUP[c].map((step, i) => <li key={i}>{step}</li>)}
+                </ol>
+              </TabsContent>
+            ))}
+          </Tabs>
           <h3 className="mb-2 mt-4 text-sm font-semibold">Then just ask</h3>
           <div className="space-y-2 text-sm">
             {[
@@ -83,29 +136,37 @@ function ChatGptCard() {
           <h3 className="mb-2 text-sm font-semibold">Connector links</h3>
           {!isAdmin && <p className="text-sm text-muted-foreground">Only owners and admins can manage connector links.</p>}
           {isAdmin && !data && <Skeleton className="h-20" />}
-          {isAdmin && data && !live.length && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No links yet. Create one to connect ChatGPT.</p>}
+          {isAdmin && data && !live.length && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No links yet. Create one for each AI tool you want to connect.</p>}
           <div className="space-y-2">
             {live.map((k) => (
               <div key={k.id} className="flex items-center gap-3 rounded-lg border p-3 text-sm">
-                <KeyRound className="size-4 text-muted-foreground" />
+                <PlatformIcon platform={k.client || 'other'} className={cn(!k.connected_at && 'opacity-40 grayscale')} />
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{k.name} <span className="font-mono text-xs text-muted-foreground">{k.key_prefix}…</span></p>
+                  <p className="flex flex-wrap items-center gap-x-2 font-medium">
+                    {k.name} <span className="font-mono text-xs text-muted-foreground">{k.key_prefix}…</span>
+                    {k.connected_at ? <Badge tone="success">{aiToolName(k)} connected</Badge> : <Badge tone="outline">Not connected yet</Badge>}
+                  </p>
                   <p className="text-xs text-muted-foreground">{k.can_schedule ? 'Drafts + scheduling' : 'Drafts only'} · {k.last_used_at ? `used ${relative(k.last_used_at)}` : 'never used'} · by {k.created_by_name}</p>
                 </div>
-                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => window.confirm(`Revoke "${k.name}"? ChatGPT will stop working with this link.`) && revoke.mutate(k.id)}><Trash2 />Revoke</Button>
+                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => window.confirm(`Revoke "${k.name}"? ${aiToolName(k)} will stop working with this link.`) && revoke.mutate(k.id)}><Trash2 />Revoke</Button>
               </div>
             ))}
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">ChatGPT must reach the API over the internet. Posts it creates are tagged “ChatGPT” and every one is in the activity log.</p>
+          <p className="mt-3 text-xs text-muted-foreground">The tool must reach the API over the internet. Use one link per tool: posts are tagged with the tool's name and every one is in the activity log.</p>
         </div>
       </CardContent>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent title="Create a connector link" description="Anyone with this link can create posts in this workspace. Keep it private.">
           <form onSubmit={(e) => { e.preventDefault(); create.mutate(); }} className="space-y-4">
-            <Field label="Name" hint="e.g. whose ChatGPT uses it"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+            <Field label="AI tool" hint="If a different tool connects, the logo updates by itself.">
+              <Select value={client} onChange={(e) => setClient(e.target.value)}>
+                {PICKABLE.map((c) => <option key={c} value={c}>{AI_TOOLS[c]}</option>)}
+              </Select>
+            </Field>
+            <Field label="Name" hint="Optional, e.g. whose account uses it"><Input value={name} placeholder={AI_TOOLS[client]} onChange={(e) => setName(e.target.value)} /></Field>
             <label className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm">
-              <span><span className="font-medium">Allow scheduling</span><span className="block text-xs text-muted-foreground">Off: ChatGPT can only create drafts for review.</span></span>
+              <span><span className="font-medium">Allow scheduling</span><span className="block text-xs text-muted-foreground">Off: the tool can only create drafts for review.</span></span>
               <Switch checked={canSchedule} onCheckedChange={setCanSchedule} />
             </label>
             <Button type="submit" className="w-full" loading={create.isPending}>Create link</Button>
@@ -118,7 +179,7 @@ function ChatGptCard() {
           {created && (
             <div className="space-y-4">
               <CopyBox value={created.connectorUrl} />
-              <p className="text-sm text-muted-foreground">Paste it in ChatGPT as the MCP server URL with <b>No authentication</b>.</p>
+              <p className="text-sm text-muted-foreground">Paste it in {created.client === 'other' ? 'your AI tool' : AI_TOOLS[created.client]} as the MCP server URL with <b>no authentication</b>. The steps are on this page.</p>
               <Button className="w-full" onClick={() => setCreated(null)}>Done</Button>
             </div>
           )}
@@ -278,8 +339,8 @@ function DriveCard() {
 export default function IntegrationsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Integrations" description="Bring content in from ChatGPT and Google Drive." />
-      <ChatGptCard />
+      <PageHeader title="Integrations" description="Bring content in from your AI tools and Google Drive." />
+      <AiConnectorCard />
       <DriveCard />
     </div>
   );

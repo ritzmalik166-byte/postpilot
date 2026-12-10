@@ -110,5 +110,5 @@ export function WhenLabel({ post, tz }) {
 export function SourceBadge({ source }) {
   const s = SOURCES[source];
   if (!s) return null;
-  return <Badge tone="outline">{source === 'chatgpt' ? <Sparkles /> : <HardDrive />}{s.label}</Badge>;
+  return <Badge tone="outline">{source === 'drive' ? <HardDrive /> : <Sparkles />}{s.label}</Badge>;
 }
