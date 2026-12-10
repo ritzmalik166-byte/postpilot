@@ -216,7 +216,7 @@ function DriveCard() {
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-4 border-b bg-gradient-to-r from-red-500/10 via-amber-400/5 to-transparent p-5 sm:flex-row sm:items-center">
-        <div className="flex -space-x-2"><PlatformIcon platform="gdrive" size="lg" className="ring-2 ring-card" /><PlatformIcon platform="youtube" size="lg" className="ring-2 ring-card" /></div>
+        <div className="flex -space-x-2"><PlatformIcon platform="gdrive" size="lg" /><PlatformIcon platform="youtube" size="lg" /></div>
         <div className="flex-1">
           <div className="flex items-center gap-2"><h2 className="font-semibold">Google Drive → YouTube</h2><Badge tone="success">Live</Badge></div>
           <p className="text-sm text-muted-foreground">Drop videos in a Drive folder. PostPilot picks them up every {data?.scanMinutes ?? 10} minutes and schedules them on YouTube for the date in the file name.</p>
