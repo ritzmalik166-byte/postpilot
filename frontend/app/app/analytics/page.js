@@ -11,6 +11,7 @@ import { fmt, WEEKDAY_NAMES } from '@/lib/time';
 import { compact, pct, POST_TYPES } from '@/lib/utils';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, Select, Segmented, Skeleton, EmptyState, Button, PageHeader, Badge } from '@/components/ui';
 import { Thumb } from '@/components/app/bits';
+import { FacebookInsights } from '@/components/app/FacebookInsights';
 
 const AXIS = { fontSize: 11, fill: 'hsl(var(--muted-foreground))' };
 
@@ -58,7 +59,7 @@ export default function AnalyticsPage() {
   });
 
   if (accounts && !accounts.length) {
-    return <EmptyState icon={BarChart3} title="No accounts yet" description="Connect Instagram to see followers, reach and engagement." action={<Button asChild><Link href="/app/accounts">Connect account</Link></Button>} />;
+    return <EmptyState icon={BarChart3} title="No accounts yet" description="Connect an Instagram account or Facebook Page to see followers, reach and engagement." action={<Button asChild><Link href="/app/accounts">Connect account</Link></Button>} />;
   }
 
   const followers = data?.followers.map((f) => ({ date: f.date, followers: f.followers })) || [];
@@ -71,7 +72,7 @@ export default function AnalyticsPage() {
     <div className="min-w-0 space-y-6">
       <PageHeader title="Analytics" description="Performance of posts published through PostPilot. Updated every 6 hours."
         actions={<>
-          {accounts?.length > 1 && <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-64">{accounts.map((a) => <option key={a.id} value={a.id}>{a.platform === 'instagram' ? '@' : ''}{a.platform === 'linkedin' ? a.display_name || a.username : a.username} · {{ youtube: 'YouTube', linkedin: 'LinkedIn' }[a.platform] || 'Instagram'}</option>)}</Select>}
+          {accounts?.length > 1 && <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-64">{accounts.map((a) => <option key={a.id} value={a.id}>{a.platform === 'instagram' ? '@' : ''}{['linkedin', 'facebook'].includes(a.platform) ? a.display_name || a.username : a.username} · {{ youtube: 'YouTube', linkedin: 'LinkedIn', facebook: 'Facebook' }[a.platform] || 'Instagram'}</option>)}</Select>}
           <Segmented value={days} onChange={setDays} options={[{ value: '7', label: '7d' }, { value: '30', label: '30d' }, { value: '90', label: '90d' }]} />
         </>} />
 
@@ -85,6 +86,8 @@ export default function AnalyticsPage() {
           </>
         )}
       </div>
+
+      {account?.platform === 'facebook' && !account.is_simulated && <FacebookInsights account={account} days={days} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>

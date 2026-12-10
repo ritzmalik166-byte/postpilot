@@ -6,7 +6,7 @@ export const LEGAL = {
   company: 'Ritz Media World',
   email: 'support@ritzmediaworld.com',
   site: 'https://postpilot.ritzmediaworld.com',
-  updated: '8 December 2026',
+  updated: '10 December 2026',
 };
 
 export function LegalPage({ title, children }) {

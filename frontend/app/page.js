@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {
   CalendarClock, LayoutGrid, ScrollText, BarChart3, Users, Timer, ShieldCheck, Sparkles, Check, ArrowRight, Images, Film,
-  MessageSquare, RefreshCw, IndianRupee,
+  MessageSquare, RefreshCw, IndianRupee, MessagesSquare, Megaphone, Send,
 } from 'lucide-react';
 import { Logo, PlatformIcon, BrandLogo, PLATFORM_NAMES } from '@/components/brand';
 import { Button } from '@/components/ui';
@@ -11,8 +11,11 @@ const FEATURES = [
   { icon: Timer, title: 'Exact-time scheduler', text: 'Pick the minute. A live countdown shows what goes out next, and failed attempts retry automatically.' },
   { icon: CalendarClock, title: 'Visual calendar', text: 'Month and week views. Drag a post to another day to reschedule it.' },
   { icon: LayoutGrid, title: 'Grid planner', text: 'See your profile grid with queued posts in place before anything goes live.' },
-  { icon: ScrollText, title: 'Complete audit logs', text: 'Who did what and when, plus every Instagram API call with its response. Export to CSV.' },
-  { icon: BarChart3, title: 'Analytics and best times', text: 'Followers, reach and engagement rate, plus best times to post learned from your own results.' },
+  { icon: Send, title: 'Facebook Page publishing', text: 'Post and schedule text, photos, multi-photo posts and videos to the Facebook Pages you manage, alongside Instagram.' },
+  { icon: MessagesSquare, title: 'One inbox for comments and DMs', text: 'Comments and direct messages from your Facebook Pages (Messenger) and Instagram accounts arrive in one inbox. Your team reads and replies from there.' },
+  { icon: Megaphone, title: 'Meta ads reporting', text: 'See spend, reach, clicks and cost per click for your Facebook and Instagram ad campaigns. Read only: PostPilot never changes your ads.' },
+  { icon: ScrollText, title: 'Complete audit logs', text: 'Who did what and when, plus every publishing API call with its response. Export to CSV.' },
+  { icon: BarChart3, title: 'Analytics and best times', text: 'Followers, reach and engagement for Instagram accounts and Facebook Pages, plus best times to post learned from your own results.' },
   { icon: Users, title: 'Built for agencies', text: 'One workspace per brand or client, with roles for owners, admins, editors and viewers.' },
 ];
 
@@ -32,9 +35,12 @@ const PLANS = [
 
 const FAQ = [
   ['Which Instagram accounts work?', 'Business and Creator accounts. A personal account can switch for free in the Instagram app settings.'],
-  ['Is it the official Instagram API?', 'Yes. PostPilot publishes through Meta’s official Instagram API with Instagram Login. We never ask for your password.'],
-  ['What happens if a post fails?', 'It retries automatically (after 1, 5 and 15 minutes). You get a notification, and the publish log shows exactly what Instagram replied.'],
-  ['Which networks are supported?', 'Instagram and YouTube are live today, including Google Drive auto-import for YouTube. Facebook, LinkedIn and Threads are next, then TikTok, X, Pinterest and Google Business Profile.'],
+  ['Is it the official API?', 'Yes. PostPilot uses Meta’s official APIs for Instagram and Facebook Pages. You sign in on Meta’s own screen and choose what to share. We never ask for your password.'],
+  ['What happens if a post fails?', 'It retries automatically (after 1, 5 and 15 minutes). You get a notification, and the publish log shows exactly what the network replied.'],
+  ['Which networks are supported?', 'Instagram, Facebook Pages, YouTube and LinkedIn are live today, including Google Drive auto-import for YouTube. Threads is next, then TikTok, X, Pinterest and Google Business Profile.'],
+  ['What can I do with a Facebook Page?', 'Publish and schedule posts, photos and videos; read and answer comments and Messenger messages in the inbox; and see Page insights. You sign in with Facebook and choose the Pages yourself.'],
+  ['Does PostPilot send automatic messages?', 'No. Every reply in the inbox is written and sent by a person on your team. Direct messages can only be answered within 24 hours of the customer writing to you, as Meta requires.'],
+  ['How do I delete my data?', 'Disconnect an account under Connections to delete its tokens and stored comments and messages at once, or follow the steps on the Data deletion page to remove everything.'],
 ];
 
 function ProductMock() {
@@ -103,13 +109,13 @@ export default function Landing() {
         <div className="absolute inset-0 -z-10 grid-bg opacity-70 [mask-image:radial-gradient(ellipse_at_top,black_25%,transparent_65%)]" />
         <div className="container text-center">
           <span className="inline-flex animate-fade-up items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium shadow-sm">
-            <PlatformIcon platform="instagram" size="sm" /><PlatformIcon platform="youtube" size="sm" /><PlatformIcon platform="linkedin" size="sm" />Instagram, YouTube and LinkedIn are live · more networks coming
+            <PlatformIcon platform="instagram" size="sm" /><PlatformIcon platform="facebook" size="sm" /><PlatformIcon platform="youtube" size="sm" /><PlatformIcon platform="linkedin" size="sm" />Instagram, Facebook, YouTube and LinkedIn are live
           </span>
           <h1 className="mx-auto mt-6 max-w-4xl animate-fade-up text-4xl font-extrabold leading-[1.05] sm:text-6xl">
             Plan, publish and measure <span className="text-gradient">every brand</span> from one place.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl animate-fade-up text-lg text-muted-foreground">
-            Plan posts, carousels, Reels and stories on a visual calendar. PostPilot publishes on time through the official API and logs every step.
+            Plan posts, carousels, Reels and stories on a visual calendar. PostPilot publishes on time through the official APIs, brings Facebook and Instagram comments and messages into one inbox, and logs every step.
           </p>
           <div className="mt-8 flex animate-fade-up flex-wrap justify-center gap-3">
             <Button asChild variant="brand" size="lg"><Link href="/signup">Start free, no card<ArrowRight /></Link></Button>
@@ -125,7 +131,7 @@ export default function Landing() {
       <section id="features" className="border-t bg-card py-20">
         <div className="container">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-3xl font-bold sm:text-4xl">Everything you need to run Instagram on schedule</h2>
+            <h2 className="text-3xl font-bold sm:text-4xl">Everything you need to run your social media on schedule</h2>
             <p className="mt-3 text-muted-foreground">Built for agencies and brands that can&apos;t afford a missed post.</p>
           </div>
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -144,7 +150,7 @@ export default function Landing() {
         <div className="container grid items-center gap-10 lg:grid-cols-2">
           <div>
             <h2 className="text-3xl font-bold">One home for every network</h2>
-            <p className="mt-3 text-muted-foreground">Instagram ships first. Each new network plugs into the same calendar, timer and logs, so your workflow stays the same.</p>
+            <p className="mt-3 text-muted-foreground">Instagram, Facebook Pages, YouTube and LinkedIn share the same calendar, timer and logs, so your workflow stays the same on every network.</p>
             <ul className="mt-6 space-y-3 text-sm">
               {[[ShieldCheck, 'Official APIs only. Tokens encrypted with AES-256.'], [Sparkles, 'Best posting times learned from your own data'], [IndianRupee, 'INR pricing with GST invoices']].map(([Icon, t]) => (
                 <li key={t} className="flex items-center gap-3"><Icon className="size-4 text-primary" />{t}</li>
@@ -152,7 +158,7 @@ export default function Landing() {
             </ul>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            {[['instagram', 'Live'], ['facebook', 'Soon'], ['linkedin', 'Live'], ['youtube', 'Live'], ['threads', 'Soon'], ['tiktok', 'Soon'], ['x', 'Soon'], ['pinterest', 'Soon'], ['gbp', 'Soon']].map(([p, s]) => (
+            {[['instagram', 'Live'], ['facebook', 'Live'], ['linkedin', 'Live'], ['youtube', 'Live'], ['threads', 'Soon'], ['tiktok', 'Soon'], ['x', 'Soon'], ['pinterest', 'Soon'], ['gbp', 'Soon']].map(([p, s]) => (
               <div key={p} className={`flex flex-col items-center gap-2 rounded-2xl border bg-card p-5 ${s === 'Live' ? 'ring-2 ring-primary' : ''}`}>
                 <BrandLogo platform={p} className={s === 'Live' ? '' : 'opacity-60 grayscale-[30%]'} />
                 <span className="text-sm font-semibold">{PLATFORM_NAMES[p]}</span>
@@ -201,7 +207,7 @@ export default function Landing() {
             <div className="absolute inset-0 grid-bg opacity-[0.07]" />
             <div className="absolute -right-20 -top-20 size-80 rounded-full bg-fuchsia-400/25 blur-3xl" />
             <h2 className="relative text-3xl font-bold sm:text-4xl">Never miss a posting slot again.</h2>
-            <p className="relative mt-3 text-white/80">Connect Instagram and schedule your first post in under five minutes.</p>
+            <p className="relative mt-3 text-white/80">Connect Instagram or a Facebook Page and schedule your first post in under five minutes.</p>
             <Button asChild size="lg" className="relative mt-8 bg-white text-navy-900 hover:bg-white/90"><Link href="/signup">Create your free account<ArrowRight /></Link></Button>
           </div>
         </div>
@@ -215,7 +221,7 @@ export default function Landing() {
             <Link href="/terms" className="hover:text-foreground">Terms</Link>
             <Link href="/data-deletion" className="hover:text-foreground">Data deletion</Link>
           </div>
-          <p>© {new Date().getFullYear()} PostPilot. Instagram is a trademark of Meta Platforms, Inc.</p>
+          <p>© {new Date().getFullYear()} PostPilot. Facebook, Instagram and Messenger are trademarks of Meta Platforms, Inc.</p>
         </div>
       </footer>
     </div>
