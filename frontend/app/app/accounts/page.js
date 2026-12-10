@@ -12,6 +12,7 @@ import { relative } from '@/lib/time';
 import { compact } from '@/lib/utils';
 import { Avatar, Badge, Button, Card, Input, Skeleton, PageHeader, Dialog, DialogContent, Field } from '@/components/ui';
 import { PlatformIcon } from '@/components/brand';
+import { confirm } from '@/components/confirm';
 
 const NETWORKS = {
   instagram: {
@@ -130,7 +131,7 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
             <div className="flex gap-2">
               {a.status !== 'active' && canManage && <Button size="sm" onClick={() => connect.mutate()}>Reconnect</Button>}
               <Button size="sm" variant="outline" onClick={() => sync.mutate(a.id)} loading={sync.isPending && sync.variables === a.id}><RefreshCw />Refresh</Button>
-              {canManage && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => window.confirm(`Disconnect ${name(a)}? Queued posts for it will be marked failed. History is kept.`) && disconnect.mutate(a.id)}><Unplug />Disconnect</Button>}
+              {canManage && <Button size="sm" variant="ghost" className="text-destructive" onClick={async () => (await confirm({ title: `Disconnect ${name(a)}?`, description: 'Queued posts for it will be marked failed. History is kept.', confirmLabel: 'Disconnect', danger: true })) && disconnect.mutate(a.id)}><Unplug />Disconnect</Button>}
             </div>
           </div>
         ))}

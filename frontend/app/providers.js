@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TooltipProvider } from '@radix-ui/react-tooltip';
 import { Toaster } from 'sonner';
+import { ConfirmHost } from '@/components/confirm';
 
 export default function Providers({ children }) {
   const [client] = useState(() => new QueryClient({
@@ -15,6 +16,7 @@ export default function Providers({ children }) {
     <QueryClientProvider client={client}>
       <TooltipProvider delayDuration={200}>
         {children}
+        <ConfirmHost />
         <Toaster richColors position="top-right" closeButton />
       </TooltipProvider>
     </QueryClientProvider>

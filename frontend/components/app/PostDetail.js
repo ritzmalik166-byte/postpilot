@@ -12,6 +12,7 @@ import { POST_TYPES, compact, cn } from '@/lib/utils';
 import { Button, Dialog, DialogContent, Skeleton, Badge, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui';
 import { PlatformIcon } from '@/components/brand';
 import { Countdown, StatusBadge, PostTypeIcon, SourceBadge, MediaView } from './bits';
+import { confirm } from '@/components/confirm';
 
 /** Mutations shared by every place that lists posts. */
 export function usePostActions() {
@@ -33,9 +34,9 @@ export function usePostActions() {
   return {
     publishNow, unschedule, duplicate, remove, reschedule,
     edit: (id) => router.push(`/app/compose?edit=${id}`),
-    confirmRemove: (post, after) => {
+    confirmRemove: async (post, after) => {
       const live = post.targets?.some((t) => t.status === 'published');
-      if (window.confirm(live ? 'Delete this post from PostPilot? It stays live on Instagram; delete it there separately.' : 'Delete this post?')) {
+      if (await confirm({ title: live ? 'Delete this post from PostPilot?' : 'Delete this post?', description: live ? 'It stays live on Instagram; delete it there separately.' : 'This cannot be undone.', confirmLabel: 'Delete post', danger: true })) {
         remove.mutate(post.id, { onSuccess: after });
       }
     },

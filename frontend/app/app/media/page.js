@@ -10,6 +10,7 @@ import { relative } from '@/lib/time';
 import { Segmented, Skeleton, PageHeader, Button, Tip, Badge } from '@/components/ui';
 import { DropArea, useUpload } from '@/components/app/MediaUpload';
 import { MediaView } from '@/components/app/bits';
+import { confirm } from '@/components/confirm';
 
 const size = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.round(b / 1e3)} KB`);
 
@@ -42,7 +43,7 @@ export default function MediaPage() {
               <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition group-hover:opacity-100">
                 <Tip content={m.source === 'drive' ? 'Copy Drive link' : 'Copy public URL'}><Button size="icon" variant="secondary" className="size-7" onClick={() => { navigator.clipboard.writeText(m.url); toast.success('URL copied'); }}><Copy /></Button></Tip>
                 <Tip content={m.used_in ? 'Used in a post' : 'Delete'}>
-                  <Button size="icon" variant="destructive" className="size-7" disabled={m.used_in > 0} onClick={() => window.confirm('Delete this file?') && remove.mutate(m.id)}><Trash2 /></Button>
+                  <Button size="icon" variant="destructive" className="size-7" disabled={m.used_in > 0} onClick={async () => (await confirm({ title: 'Delete this file?', description: 'It is removed from the media library for everyone in this workspace.', confirmLabel: 'Delete', danger: true })) && remove.mutate(m.id)}><Trash2 /></Button>
                 </Tip>
               </div>
             </div>
