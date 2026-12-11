@@ -83,6 +83,7 @@ function Composer() {
   const [title, setTitle] = useState('');
   const [ytOptions, setYtOptions] = useState(DEFAULT_YT);
   const [tagsText, setTagsText] = useState('');
+  const [liCarousel, setLiCarousel] = useState(false); // LinkedIn: post the images as a swipeable PDF carousel
 
   const active = (accounts || []).filter((a) => a.status === 'active');
   // A post goes to Instagram accounts and Facebook Pages together, or to one YouTube channel, or to LinkedIn.
@@ -131,6 +132,7 @@ function Composer() {
     setTitle(p.title || '');
     setYtOptions({ ...DEFAULT_YT, ...(p.options || {}) });
     setTagsText((p.options?.tags || []).join(', '));
+    setLiCarousel(Boolean(p.options?.linkedinDocument));
     setMedia(p.media);
     setCaption(p.caption || '');
     setFirstComment(p.first_comment || '');
@@ -143,7 +145,10 @@ function Composer() {
 
   const upload = useUpload((m) => setMedia((cur) => [...cur, ...m].slice(0, 10)));
 
-  const problems = youtube ? ytProblems({ title, caption, media }) : linkedin ? liProblems({ caption, media }) : [
+  // The carousel switch only counts while it can apply: LinkedIn, 2+ files, images only.
+  const liCanCarousel = linkedin && media.length > 1 && media.every((m) => m.kind === 'image');
+  const liDoc = liCanCarousel && liCarousel;
+  const problems = youtube ? ytProblems({ title, caption, media }) : linkedin ? liProblems({ caption, media, asDocument: liDoc }) : [
     ...(withInstagram ? igProblems({ postType, caption, firstComment: withComment ? firstComment : '', media }) : []),
     ...(withFacebook ? fbProblems({ postType, caption, media }).map((e) => (withInstagram ? `Facebook: ${e}` : e)) : []),
   ];
@@ -159,7 +164,7 @@ function Composer() {
       body: {
         action, postType: youtube ? 'video' : linkedin ? liPostType(media) : postType, caption, accountIds, mediaIds: media.map((m) => m.id), timezone: tz,
         firstComment: !youtube && !linkedin && withComment && firstComment.trim() ? firstComment : null,
-        title: youtube ? title : null, options: youtube ? { ...ytOptions, tags: ytTags } : null,
+        title: youtube || liDoc ? title.slice(0, 100) || null : null, options: youtube ? { ...ytOptions, tags: ytTags } : liDoc ? { linkedinDocument: true } : null,
         scheduledAt: action === 'publish_now' ? null : scheduledAt?.toISOString() ?? null,
       },
     }),
@@ -241,6 +246,23 @@ function Composer() {
                     )}
                   </div>
                 ))}
+              </div>
+            )}
+            {liCanCarousel && (
+              <div className="rounded-xl border bg-muted/30 p-3">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <Switch checked={liCarousel} onCheckedChange={setLiCarousel} className="mt-0.5" />
+                  <span className="text-sm">
+                    <span className="font-semibold">Post as swipeable carousel</span>
+                    <span className="block text-xs text-muted-foreground">Your {media.length} images are joined into one PDF, in this order, and LinkedIn shows it as slides to swipe through. Off: they post as a photo grid.</span>
+                  </span>
+                </label>
+                {liCarousel && (
+                  <div className="mt-3">
+                    <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} placeholder="Carousel title, shown above the slides (optional)" />
+                    <p className="mt-1 text-xs text-muted-foreground">Left empty, the first line of your post text is used. Every slide takes the shape of image 1, so use images of the same size.</p>
+                  </div>
+                )}
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -365,7 +387,7 @@ function Composer() {
             )}
           </div>
           <div className="rounded-2xl bg-muted/50 p-6">
-            {linkedin ? <LinkedInPreview account={previewAcc} media={media} caption={caption} />
+            {linkedin ? <LinkedInPreview account={previewAcc} media={media} caption={caption} asDocument={liDoc} title={title} />
               : previewAcc?.platform === 'facebook' ? <FacebookPreview account={previewAcc} media={media} caption={caption} />
               : youtube
               ? <YouTubePreview account={previewAcc} media={media} title={title} caption={caption} options={{ ...ytOptions, tags: ytTags }} scheduledAt={when === 'schedule' ? scheduledAt : null} tz={tz} />
