@@ -36,7 +36,7 @@ export function requireWorkspace(minRole = 'viewer') {
       const id = parseInt(req.get('x-workspace-id') || req.query.workspaceId, 10);
       if (!id) throw badRequest('No workspace selected');
       const ws = await one(
-        `SELECT w.id, w.name, w.timezone, IF(w.plan_until IS NOT NULL AND w.plan_until < NOW(3), 'free', w.plan) AS plan, w.suspended_at, m.role
+        `SELECT w.id, w.name, w.logo_url, w.timezone, IF(w.plan_until IS NOT NULL AND w.plan_until < NOW(3), 'free', w.plan) AS plan, w.suspended_at, m.role
            FROM workspaces w JOIN workspace_members m ON m.workspace_id = w.id
           WHERE w.id = ? AND m.user_id = ?`,
         [id, req.user.id]

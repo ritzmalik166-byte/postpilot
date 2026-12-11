@@ -1,16 +1,17 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { RefreshCw, Unplug, Plus, CheckCircle2, AlertTriangle, FlaskConical, Info, ExternalLink, HardDrive } from 'lucide-react';
+import { RefreshCw, Plus, AlertTriangle, FlaskConical, Info, ExternalLink, X, SlidersHorizontal } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession, useAccounts } from '@/lib/session';
 import { relative } from '@/lib/time';
-import { compact } from '@/lib/utils';
-import { Avatar, Badge, Button, Card, Input, Skeleton, PageHeader, Dialog, DialogContent, Field } from '@/components/ui';
+import { compact, cn } from '@/lib/utils';
+import { Avatar, Badge, Button, Card, Input, Skeleton, PageHeader, Dialog, DialogContent, Field, Popover, PopoverTrigger, PopoverContent, Tip } from '@/components/ui';
+import { BrandAvatar } from '@/components/app/BrandParts';
 import { PlatformIcon } from '@/components/brand';
 import { confirm } from '@/components/confirm';
 
@@ -56,88 +57,129 @@ const NETWORKS = {
   },
 };
 
-function NetworkCard({ id, platform, accounts, canManage, onDemo }) {
+/** What kind of profile a connected account is, in plain words. */
+function kindOf(id, a) {
+  if (id === 'instagram') return a.account_type === 'MEDIA_CREATOR' ? 'Creator account' : a.account_type === 'BUSINESS' ? 'Business account' : 'Professional account';
+  if (id === 'facebook') return 'Page';
+  if (id === 'youtube') return 'Channel';
+  return a.account_type === 'PERSON' ? 'Personal profile' : 'Company Page';
+}
+
+/** One network as a tile: who is connected, and the way to connect more. */
+function NetworkCard({ id, platform, accounts, canManage, onDemo, highlight }) {
   const qc = useQueryClient();
   const { workspace } = useSession();
   const n = NETWORKS[id];
+  const ref = useRef(null);
+  useEffect(() => { if (highlight) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [highlight]);
   const refresh = () => qc.invalidateQueries({ queryKey: ['accounts', workspace.id] });
   const connect = useMutation({ mutationFn: (method) => api(`/accounts/${id}/connect`, { method: 'POST', body: method ? { method } : {} }), onSuccess: (d) => { window.location.href = d.url; }, onError: (e) => toast.error(e.message) });
   const sync = useMutation({ mutationFn: (aid) => api(`/accounts/${aid}/sync`, { method: 'POST' }), onSuccess: () => { refresh(); toast.success('Account refreshed'); }, onError: (e) => toast.error(e.message) });
   const disconnect = useMutation({ mutationFn: (aid) => api(`/accounts/${aid}`, { method: 'DELETE' }), onSuccess: () => { refresh(); toast.success('Disconnected'); }, onError: (e) => toast.error(e.message) });
   const name = (a) => (id === 'instagram' ? `@${a.username}` : a.display_name || a.username);
-  const connectLabel = id === 'facebook' ? (accounts?.length ? 'Add another Facebook Page' : 'Connect Facebook Page') : accounts?.length ? `Add another ${n.title} profile` : `Connect ${n.title}`;
-  const liType = (a) => (a.account_type === 'PERSON' ? 'Profile' : 'Page');
+  const stats = (a) => (id === 'linkedin' && a.account_type === 'PERSON' ? null
+    : id === 'facebook' || id === 'linkedin' ? `${compact(a.followers_count)} followers`
+      : `${compact(a.followers_count)} ${n.followers} · ${compact(a.media_count)} ${n.items}`);
+  const has = accounts?.length > 0;
+  const noun = id === 'facebook' ? 'Page' : id === 'youtube' ? 'channel' : 'profile';
+  const connectLabel = has ? `Add another ${noun}` : `Connect ${n.title}`;
+  const igLogin = id === 'instagram' && platform?.instagramLogin;
+  const viaFacebook = id !== 'instagram' || platform?.facebookLogin !== false;
+  const unconfigured = platform && !platform.configured;
 
   return (
-    <Card className="mb-6 overflow-hidden">
-      <div className={`flex flex-col gap-4 border-b bg-gradient-to-r ${n.tint} p-5 sm:flex-row sm:items-center`}>
-        <PlatformIcon platform={id} size="lg" />
-        <div className="flex-1">
-          <div className="flex items-center gap-2"><h2 className="font-semibold">{n.title}</h2><Badge tone="success">Live</Badge></div>
-          <p className="text-sm text-muted-foreground">{n.blurb}</p>
+    <Card ref={ref} className={cn('flex flex-col overflow-hidden transition-shadow', highlight && 'ring-2 ring-primary ring-offset-2 ring-offset-background')}>
+      <div className={`flex items-center gap-3 bg-gradient-to-r ${n.tint} px-4 py-3.5`}>
+        <PlatformIcon platform={id} size="lg" className="size-9" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-bold leading-tight">{n.title}</h2>
+          <p className="text-xs text-muted-foreground">{!accounts ? 'Checking…' : has ? `${accounts.length} connected` : 'Not connected yet'}</p>
         </div>
-        {canManage && (
-          <div className="flex flex-wrap gap-2">
-            {platform?.simulator && <Button variant="outline" onClick={() => onDemo(id)}><FlaskConical />Add demo</Button>}
-            {id === 'instagram' && platform?.instagramLogin && (
-              <Button variant="brand" onClick={() => connect.mutate('instagram')} loading={connect.isPending && connect.variables === 'instagram'}><Plus />Login with Instagram</Button>
-            )}
-            {(id !== 'instagram' || platform?.facebookLogin !== false) && (
-              <Button variant={id === 'instagram' && platform?.instagramLogin ? 'outline' : 'brand'} onClick={() => connect.mutate()} loading={connect.isPending && !connect.variables} disabled={platform && !platform.configured}>
-                <Plus />{id === 'instagram' && platform?.instagramLogin ? 'Via Facebook' : connectLabel}
-              </Button>
-            )}
-          </div>
-        )}
+        <Popover>
+          <PopoverTrigger asChild><Button variant="ghost" size="icon" className="size-8" aria-label={`About connecting ${n.title}`}><Info /></Button></PopoverTrigger>
+          <PopoverContent className="w-80 space-y-2.5 p-4 text-sm">
+            <p className="font-semibold">What you get</p>
+            <p className="text-muted-foreground">{n.blurb}</p>
+            <p className="font-semibold">Before you connect</p>
+            <p className="text-muted-foreground">{n.footer}</p>
+            {has && id === 'linkedin' && <p className="text-muted-foreground"><b>More Pages:</b> click <b>Add another profile</b>, sign in, and tick the Pages to add. For Pages under another LinkedIn login, sign out of LinkedIn in this browser first.</p>}
+            {has && id === 'instagram' && <p className="text-muted-foreground"><b>More profiles:</b> {igLogin ? <>use <b>Login with Instagram</b> with the username and password of the profile to add. No Facebook Page needed.</> : <>click <b>Add another profile</b> and pick the Business Portfolio and the new Instagram account on the Facebook screen.</>}</p>}
+          </PopoverContent>
+        </Popover>
       </div>
-      {id === 'linkedin' && accounts?.length > 0 && canManage && (
-        <div className="flex gap-3 border-b bg-primary/5 px-5 py-3 text-sm">
-          <Info className="mt-0.5 size-4 shrink-0 text-primary" />
-          <p><b>Adding more LinkedIn Pages:</b> click <b>Add another LinkedIn profile</b>, sign in, and tick the Pages to add. To add Pages from another LinkedIn login, sign out of LinkedIn in this browser first. Pages already connected stay connected.</p>
+
+      {unconfigured && (
+        <div className="flex gap-2.5 border-y bg-warning/10 px-4 py-2.5 text-xs">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning" />
+          <p>Sign-in isn&apos;t set up on this server yet. Add {n.envVars.map((v, i) => <span key={v}>{i ? ', ' : ''}<code className="rounded bg-muted px-1">{v}</code></span>)} to the API settings.{platform.simulator && ' You can add a demo account meanwhile.'}</p>
         </div>
       )}
-      {id === 'instagram' && accounts?.length > 0 && canManage && (
-        <div className="flex gap-3 border-b bg-primary/5 px-5 py-3 text-sm">
-          <Info className="mt-0.5 size-4 shrink-0 text-primary" />
-          <p><b>Adding more Instagram profiles:</b> {platform?.instagramLogin ? <>click <b>Login with Instagram</b> and sign in with the username and password of the profile you want to add (any Business or Creator account, no Facebook Page needed). Repeat for each profile.</> : <>click <b>Add another Instagram profile</b>. On the Facebook screen, pick the Business Portfolio and the <b>new</b> Instagram account. Repeat for each profile.</>} Profiles already connected stay connected.</p>
-        </div>
-      )}
-      {platform && !platform.configured && (
-        <div className="flex gap-3 border-b bg-warning/10 px-5 py-3 text-sm">
-          <Info className="mt-0.5 size-4 shrink-0 text-warning" />
-          <p>{n.title} sign-in isn&apos;t set up on this server yet. Add {n.envVars.map((v, i) => <span key={v}>{i ? ' and ' : ''}<code className="rounded bg-muted px-1">{v}</code></span>)} to the API settings.{platform.simulator && ' Meanwhile, add a demo account to try everything.'}</p>
-        </div>
-      )}
-      <div className="divide-y">
-        {!accounts && <div className="p-5"><Skeleton className="h-14" /></div>}
+
+      <div className="flex-1 space-y-2 p-4 pb-2">
+        {!accounts && <Skeleton className="h-[58px]" />}
         {accounts?.map((a) => (
-          <div key={a.id} className="flex flex-wrap items-center gap-4 p-5">
-            <Avatar src={a.avatar_url} name={a.username} className="size-11" />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                {n.profileUrl(a) ? <a href={n.profileUrl(a)} target="_blank" rel="noreferrer" className="font-semibold hover:underline">{name(a)}</a> : <span className="font-semibold">{name(a)}</span>}
-                {a.status === 'active' ? <Badge tone="success"><CheckCircle2 />Connected</Badge> : <Badge tone="destructive"><AlertTriangle />Reconnect needed</Badge>}
-                {a.is_simulated ? <Badge tone="outline">Demo</Badge> : null}
-                {id === 'instagram' && a.account_type && <Badge tone="outline" className="capitalize">{a.account_type.toLowerCase().replace('_', ' ')}</Badge>}
-                {id === 'youtube' && <Badge tone="outline"><HardDrive />Drive access</Badge>}
-                {id === 'linkedin' && <Badge tone="outline">{liType(a)}</Badge>}
-                {id === 'facebook' && <Badge tone="outline">Page</Badge>}
+          <div key={a.id} className={cn('rounded-lg border bg-card p-2.5', a.status !== 'active' && 'border-destructive/40 bg-destructive/5')}>
+            <div className="flex items-center gap-3">
+              <span className="relative shrink-0">
+                <Avatar src={a.avatar_url} name={a.display_name || a.username || '?'} className="size-10" />
+                <span className={cn('absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-card', a.status === 'active' ? 'bg-success' : 'bg-destructive')} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">{kindOf(id, a)}{a.is_simulated ? <Badge tone="outline" className="px-1.5 py-0 text-[10px]">Demo</Badge> : null}</p>
+                {n.profileUrl(a)
+                  ? <a href={n.profileUrl(a)} target="_blank" rel="noreferrer" className="block truncate text-sm font-bold hover:underline">{name(a)}</a>
+                  : <p className="truncate text-sm font-bold">{name(a)}</p>}
+                <p className="truncate text-[11px] text-muted-foreground">{[stats(a), `synced ${a.last_synced_at ? relative(a.last_synced_at) : 'never'}`].filter(Boolean).join(' · ')}</p>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {id === 'facebook' ? `${compact(a.followers_count)} followers` : id === 'linkedin' ? (a.account_type === 'PERSON' ? 'Personal profile' : `${compact(a.followers_count)} followers`) : `${compact(a.followers_count)} ${n.followers} · ${compact(a.media_count)} ${n.items}`} · synced {a.last_synced_at ? relative(a.last_synced_at) : 'never'}
-              </p>
-              {a.status !== 'active' && a.status_message && <p className="mt-1 text-xs text-destructive">{a.status_message}</p>}
+              <div className="flex shrink-0 items-center">
+                <Tip content="Refresh numbers"><Button size="icon" variant="ghost" className="size-8" aria-label={`Refresh ${name(a)}`} onClick={() => sync.mutate(a.id)} loading={sync.isPending && sync.variables === a.id}>{!(sync.isPending && sync.variables === a.id) && <RefreshCw />}</Button></Tip>
+                {canManage && (
+                  <Tip content="Disconnect"><Button size="icon" variant="ghost" className="size-8 hover:bg-destructive/10 hover:text-destructive" aria-label={`Disconnect ${name(a)}`}
+                    onClick={async () => (await confirm({ title: `Disconnect ${name(a)}?`, description: 'Queued posts for it will be marked failed. History is kept.', confirmLabel: 'Disconnect', danger: true })) && disconnect.mutate(a.id)}><X /></Button></Tip>
+                )}
+              </div>
             </div>
-            <div className="flex gap-2">
-              {a.status !== 'active' && canManage && <Button size="sm" onClick={() => connect.mutate()}>Reconnect</Button>}
-              <Button size="sm" variant="outline" onClick={() => sync.mutate(a.id)} loading={sync.isPending && sync.variables === a.id}><RefreshCw />Refresh</Button>
-              {canManage && <Button size="sm" variant="ghost" className="text-destructive" onClick={async () => (await confirm({ title: `Disconnect ${name(a)}?`, description: 'Queued posts for it will be marked failed. History is kept.', confirmLabel: 'Disconnect', danger: true })) && disconnect.mutate(a.id)}><Unplug />Disconnect</Button>}
-            </div>
+            {a.status !== 'active' && (
+              <div className="mt-2 flex items-center gap-2 border-t border-destructive/20 pt-2">
+                <p className="min-w-0 flex-1 text-xs text-destructive">{a.status_message || 'This connection has expired.'}</p>
+                {canManage && <Button size="sm" onClick={() => connect.mutate()} loading={connect.isPending && !connect.variables}>Reconnect</Button>}
+              </div>
+            )}
           </div>
         ))}
-        {accounts && !accounts.length && <p className="p-5 text-sm text-muted-foreground">No {n.title} accounts yet.</p>}
+        {accounts && !has && (
+          <div className="grid h-[58px] place-items-center rounded-lg border border-dashed text-xs text-muted-foreground">No {n.title} {noun} connected to this brand</div>
+        )}
       </div>
-      <div className="bg-muted/40 px-5 py-3 text-xs text-muted-foreground">{n.footer}</div>
+
+      {canManage ? (
+        <div className="space-y-2 p-4 pt-2">
+          {igLogin && (
+            <Button variant={has ? 'outline' : 'brand'} className="w-full" onClick={() => connect.mutate('instagram')} loading={connect.isPending && connect.variables === 'instagram'}><Plus />{has ? 'Add another profile' : 'Login with Instagram'}</Button>
+          )}
+          {viaFacebook && (
+            <Button variant={igLogin || has ? 'outline' : 'brand'} className="w-full" onClick={() => connect.mutate()} loading={connect.isPending && !connect.variables} disabled={unconfigured}>
+              <Plus />{igLogin ? 'Connect via Facebook' : connectLabel}
+            </Button>
+          )}
+          {platform?.simulator && <Button variant="ghost" size="sm" className="w-full" onClick={() => onDemo(id)}><FlaskConical />Add a demo account</Button>}
+        </div>
+      ) : <p className="px-4 pb-4 pt-2 text-xs text-muted-foreground">Ask a brand admin to change these connections.</p>}
+    </Card>
+  );
+}
+
+function SoonCard({ platform }) {
+  return (
+    <Card className="flex flex-col border-dashed bg-card/60 shadow-none">
+      <div className="flex items-center gap-3 px-4 py-3.5">
+        <PlatformIcon platform={platform.id} size="lg" className="size-9 opacity-70 grayscale-[35%]" />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[15px] font-bold leading-tight text-muted-foreground">{platform.name}</h2>
+          <p className="text-xs text-muted-foreground">On the roadmap</p>
+        </div>
+        <Badge tone="outline">{platform.eta}</Badge>
+      </div>
     </Card>
   );
 }
@@ -189,13 +231,23 @@ function Accounts() {
   const [demo, setDemo] = useState(null);
   const [demoName, setDemoName] = useState('');
   const [pickKey, setPickKey] = useState(null);
+  const [highlight, setHighlight] = useState(null);
   const canManage = ['owner', 'admin'].includes(workspace.role);
 
   useEffect(() => {
     if (params.get('connected')) { toast.success(`Connected ${params.get('username')}`); router.replace('/app/accounts'); }
     if (params.get('error')) { toast.error(params.get('error')); router.replace('/app/accounts'); }
     if (params.get('linkedin_pick')) { setPickKey(params.get('linkedin_pick')); router.replace('/app/accounts'); }
+    // Arriving from a "+" in the sidebar: point at that network's tile for a moment.
+    if (params.get('connect')) { setHighlight(params.get('connect')); router.replace('/app/accounts'); }
   }, [params, router]);
+  useEffect(() => {
+    if (!highlight) return undefined;
+    const t = setTimeout(() => setHighlight(null), 3500);
+    return () => clearTimeout(t);
+  }, [highlight]);
+  const live = ['instagram', 'facebook', 'linkedin', 'youtube'];
+  const networksUsed = new Set((accounts || []).map((a) => a.platform)).size;
 
   const simulate = useMutation({
     mutationFn: () => api(`/accounts/${demo}/simulate`, { method: 'POST', body: { [NETWORKS[demo].demoField]: demoName } }),
@@ -206,20 +258,32 @@ function Accounts() {
 
   return (
     <div>
-      <PageHeader title="Connections" description="Connect the social profiles this brand publishes to. Add as many Instagram, Facebook, YouTube and LinkedIn profiles as you need." />
-      {['instagram', 'facebook', 'youtube', 'linkedin'].map((id) => (
-        <NetworkCard key={id} id={id} platform={platforms?.find((p) => p.id === id)} canManage={canManage} onDemo={openDemo}
-          accounts={accounts?.filter((a) => a.platform === id)} />
-      ))}
+      <PageHeader title="Connections" description="The social profiles this brand publishes to. Connect as many as you need on each network."
+        actions={<Button asChild variant="outline"><Link href="/app/settings"><SlidersHorizontal />Brand settings</Link></Button>} />
 
-      <h2 className="mb-3 mt-8 font-semibold">Coming soon</h2>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {platforms?.filter((p) => !p.available).map((p) => (
-          <Card key={p.id} className="flex items-center gap-3 p-4">
-            <PlatformIcon platform={p.id} size="lg" className="opacity-80 grayscale-[30%]" />
-            <div className="min-w-0"><p className="truncate text-sm font-medium">{p.name}</p><Badge tone="outline">{p.eta}</Badge></div>
-          </Card>
+      <Card className="mb-5 flex flex-wrap items-center gap-3 p-4">
+        <BrandAvatar brand={workspace} className="size-11 rounded-xl" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-bold">{workspace.name}</p>
+          <p className="text-sm text-muted-foreground">{!accounts ? 'Loading connections…' : accounts.length
+            ? `${accounts.length} profile${accounts.length === 1 ? '' : 's'} connected across ${networksUsed} network${networksUsed === 1 ? '' : 's'}`
+            : 'No profiles connected yet. Pick a network below to start.'}</p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {live.map((id) => <PlatformIcon key={id} platform={id} size="sm" className={cn('size-6', accounts && !accounts.some((a) => a.platform === id) && 'opacity-30 grayscale')} />)}
+        </div>
+      </Card>
+
+      <div className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        {live.map((id) => (
+          <NetworkCard key={id} id={id} platform={platforms?.find((p) => p.id === id)} canManage={canManage} onDemo={openDemo} highlight={highlight === id}
+            accounts={accounts?.filter((a) => a.platform === id)} />
         ))}
+      </div>
+
+      <h2 className="mb-3 mt-8 text-sm font-bold uppercase tracking-wider text-muted-foreground">Coming soon</h2>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+        {platforms?.filter((p) => !p.available).map((p) => <SoonCard key={p.id} platform={p} />)}
       </div>
 
       <LinkedInPicker pickKey={pickKey} onClose={() => setPickKey(null)} onDone={() => qc.invalidateQueries({ queryKey: ['accounts', workspace.id] })} />

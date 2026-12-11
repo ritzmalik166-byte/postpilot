@@ -51,10 +51,11 @@ function uploadWithProgress(path, { method, headers, form, onProgress }) {
   });
 }
 
-/** Call the API through the same-origin /api proxy. Pass `form` (FormData) for uploads, plus `onUploadProgress` to track them. */
-export async function api(path, { method = 'GET', body, form, raw = false, onUploadProgress } = {}) {
+/** Call the API through the same-origin /api proxy. Pass `form` (FormData) for uploads, plus `onUploadProgress` to track them.
+ *  `workspaceId` targets a brand other than the active one (used right after creating a brand). */
+export async function api(path, { method = 'GET', body, form, raw = false, onUploadProgress, workspaceId: wsOverride } = {}) {
   const headers = {};
-  const ws = getWorkspaceId();
+  const ws = wsOverride || getWorkspaceId();
   if (ws) headers['x-workspace-id'] = String(ws);
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (form && onUploadProgress) return uploadWithProgress(path, { method, headers, form, onProgress: onUploadProgress });

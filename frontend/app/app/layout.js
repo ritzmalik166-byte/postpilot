@@ -1,29 +1,31 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard, PenSquare, CalendarDays, ListChecks, LayoutGrid, Images, BarChart3, Link2, ScrollText, Settings,
   Bell, Moon, Sun, LogOut, ChevronsUpDown, Plus, Check, Menu, X, Loader2, Plug, ShieldCheck, Ban, Search,
-  PanelLeftClose, PanelLeftOpen, ChevronRight, CalendarClock, UserRound, MessagesSquare, Megaphone, CreditCard, Braces,
+  PanelLeftClose, PanelLeftOpen, ChevronRight, CalendarClock, UserRound, MessagesSquare, Megaphone, CreditCard, Braces, SlidersHorizontal,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, getWorkspaceId, setWorkspaceId } from '@/lib/api';
 import { SessionContext, useMe } from '@/lib/session';
 import { relative } from '@/lib/time';
 import { cn } from '@/lib/utils';
-import { Logo, PlatformIcon } from '@/components/brand';
+import { Logo, PlatformIcon, PLATFORM_NAMES } from '@/components/brand';
+import { AddBrandDialog, BrandAvatar } from '@/components/app/BrandParts';
 import {
   Avatar, Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
   Popover, PopoverTrigger, PopoverContent, Input, Tip,
 } from '@/components/ui';
-import { promptFor } from '@/components/confirm';
 
+// The sidebar reads top to bottom as: this brand at a glance → its channels → the work you do for it → its setup.
+const NAV_TOP = [
+  { href: '/app', label: 'Summary', icon: LayoutDashboard },
+];
 const NAV = [
-  { section: 'Overview' },
-  { href: '/app', label: 'Dashboard', icon: LayoutDashboard },
   { section: 'Plan & publish' },
   { href: '/app/calendar', label: 'Planner', icon: CalendarDays },
   { href: '/app/posts', label: 'Posts', icon: ListChecks },
@@ -31,17 +33,19 @@ const NAV = [
   { href: '/app/media', label: 'Media library', icon: Images },
   { section: 'Engage' },
   { href: '/app/inbox', label: 'Inbox', icon: MessagesSquare },
-  { section: 'Analyze' },
+  { section: 'Reports' },
   { href: '/app/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/app/ads', label: 'Ads reporting', icon: Megaphone },
   { section: 'Brand' },
+  { href: '/app/settings', label: 'Brand settings', icon: SlidersHorizontal },
   { href: '/app/accounts', label: 'Connections', icon: Link2 },
   { href: '/app/integrations', label: 'Integrations', icon: Plug },
   { href: '/app/logs', label: 'Activity log', icon: ScrollText },
   { href: '/app/billing', label: 'Plans & billing', icon: CreditCard },
   { href: '/docs/api', label: 'API & Docs', icon: Braces },
-  { href: '/app/settings', label: 'Settings', icon: Settings },
 ];
+/** Networks a brand can publish to today, in the order they appear under "Channels". */
+const CHANNELS = ['instagram', 'facebook', 'linkedin', 'youtube'];
 const EXTRA_TITLES = { '/app/compose': 'Create post', '/app/profile': 'My profile' };
 const isActive = (href, pathname) => (href === '/app' ? pathname === '/app' : pathname.startsWith(href));
 
@@ -114,28 +118,25 @@ function Notifications({ workspaceId }) {
 
 /** Brand selector: the current brand with its connected networks, and a searchable list of every brand. */
 function BrandSwitcher({ workspaces, workspace, onSwitch, collapsed }) {
-  const qc = useQueryClient();
   const [q, setQ] = useState('');
   const { data } = useQuery({ queryKey: ['accounts', workspace.id], queryFn: () => api('/accounts') });
   const platforms = [...new Set((data?.accounts || []).map((a) => a.platform))];
-  const create = useMutation({
-    mutationFn: (name) => api('/workspaces', { method: 'POST', body: { name, timezone: workspace.timezone } }),
-    onSuccess: (d) => { qc.setQueryData(['me'], (old) => ({ ...old, workspaces: d.workspaces })); onSwitch(d.id); toast.success('Brand created'); },
-    onError: (e) => toast.error(e.message),
-  });
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
   const list = workspaces.filter((w) => w.name.toLowerCase().includes(q.toLowerCase()));
 
   return (
+    <>
     <DropdownMenu onOpenChange={(o) => !o && setQ('')}>
       <DropdownMenuTrigger asChild>
         {collapsed ? (
           <button type="button" className="mx-auto rounded-xl ring-offset-2 ring-offset-sidebar focus-visible:ring-2 focus-visible:ring-ring" aria-label="Switch brand">
-            <Avatar name={workspace.name} className="size-10 rounded-xl" />
+            <BrandAvatar brand={workspace} className="size-10 rounded-xl" />
           </button>
         ) : (
           <button type="button" className="group w-full rounded-xl border bg-card p-2.5 text-left shadow-card transition hover:border-primary/40">
             <span className="flex items-center gap-2.5">
-              <Avatar name={workspace.name} className="size-9 rounded-lg" />
+              <BrandAvatar brand={workspace} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold">{workspace.name}</span>
                 <span className="block text-[11px] text-muted-foreground"><span className="capitalize">{workspace.plan}</span> plan · <span className="capitalize">{workspace.role}</span></span>
@@ -160,7 +161,7 @@ function BrandSwitcher({ workspaces, workspace, onSwitch, collapsed }) {
         <div className="max-h-72 overflow-y-auto px-1 pb-1 scrollbar-thin">
           {list.map((w) => (
             <DropdownMenuItem key={w.id} onSelect={() => onSwitch(w.id)} className={cn(w.id === workspace.id && 'bg-accent')}>
-              <Avatar name={w.name} className="size-7 rounded-md text-[10px]" />
+              <BrandAvatar brand={w} className="size-7 rounded-md text-[10px]" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium text-foreground">{w.name}</span>
                 <span className="block text-[11px] text-muted-foreground">{w.accounts_count} profile{w.accounts_count === 1 ? '' : 's'}{w.suspended_at ? ' · suspended' : ''}</span>
@@ -171,12 +172,86 @@ function BrandSwitcher({ workspaces, workspace, onSwitch, collapsed }) {
           {!list.length && <p className="px-3 py-4 text-center text-sm text-muted-foreground">No brand matches.</p>}
         </div>
         <div className="border-t p-1">
-          <DropdownMenuItem onSelect={async () => { const n = await promptFor({ title: 'New brand or client', description: 'Each brand gets its own profiles, posts and team.', label: 'Name of the new brand or client', confirmLabel: 'Create brand' }); if (n) create.mutate(n); }} className="font-semibold text-primary">
+          <DropdownMenuItem onSelect={() => setAdding(true)} className="font-semibold text-primary">
             <Plus className="!text-primary" />Add a brand
           </DropdownMenuItem>
         </div>
       </DropdownMenuContent>
     </DropdownMenu>
+    <AddBrandDialog open={adding} onOpenChange={setAdding} defaultTimezone={workspace.timezone}
+      onCreated={(id) => { onSwitch(id); router.push('/app/accounts'); }} />
+    </>
+  );
+}
+
+const navLink = (active, collapsed) => cn('group relative flex items-center gap-3 rounded-lg py-2 text-[13.5px] font-semibold transition-colors',
+  collapsed ? 'justify-center px-0' : 'px-3',
+  active ? 'bg-nav-active text-primary' : 'text-sidebar-foreground hover:bg-muted hover:text-foreground');
+const SectionLabel = ({ children, collapsed }) => (collapsed
+  ? <div className="mx-3 my-3 h-px bg-border" />
+  : <div className="px-3 pb-1.5 pt-5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground/80">{children}</div>);
+
+/**
+ * The active brand's channels. A connected network opens its own analytics and shows whose profile it is;
+ * one that is not connected yet is a one-click way to the right card on the Connections page.
+ */
+function ChannelNav({ workspace, pathname, collapsed }) {
+  const params = useSearchParams();
+  const current = pathname === '/app/analytics' ? params.get('network') : null;
+  const { data } = useQuery({ queryKey: ['accounts', workspace.id], queryFn: () => api('/accounts') });
+  const accounts = data?.accounts;
+  return (
+    <>
+      <SectionLabel collapsed={collapsed}>Channels</SectionLabel>
+      {CHANNELS.map((id) => {
+        const mine = (accounts || []).filter((a) => a.platform === id);
+        const broken = mine.some((a) => a.status !== 'active');
+        const href = mine.length ? `/app/analytics?network=${id}` : `/app/accounts?connect=${id}`;
+        const tip = mine.length ? `${PLATFORM_NAMES[id]} · ${mine.length} profile${mine.length === 1 ? '' : 's'}${broken ? ' · reconnect needed' : ''}` : `Connect ${PLATFORM_NAMES[id]}`;
+        return (
+          <Tip key={id} content={collapsed ? tip : null} side="right">
+            <Link href={href} className={cn(navLink(current === id, collapsed), !mine.length && accounts && 'font-medium')}>
+              {current === id && !collapsed && <span className="absolute -left-3 top-1.5 h-6 w-1 rounded-r-full bg-primary" />}
+              <span className="relative shrink-0">
+                <PlatformIcon platform={id} size="sm" className={cn('size-[18px]', !mine.length && accounts && 'opacity-45 grayscale')} />
+                {broken && <span className="absolute -right-1 -top-1 size-2 rounded-full bg-destructive ring-2 ring-sidebar" />}
+              </span>
+              {!collapsed && (
+                <>
+                  <span className={cn('flex-1 truncate', !mine.length && accounts && 'text-muted-foreground')}>{PLATFORM_NAMES[id]}</span>
+                  {mine.length ? (
+                    <span className="flex items-center -space-x-1.5">
+                      {mine.slice(0, 2).map((a) => <Avatar key={a.id} src={a.avatar_url} name={a.display_name || a.username || '?'} className="size-5 text-[8px] ring-2 ring-sidebar" />)}
+                      {mine.length > 2 && <span className="grid size-5 place-items-center rounded-full bg-muted text-[9px] font-bold text-muted-foreground ring-2 ring-sidebar">+{mine.length - 2}</span>}
+                    </span>
+                  ) : accounts ? (
+                    <span className="grid size-5 place-items-center rounded-full border border-dashed border-muted-foreground/50 text-muted-foreground transition group-hover:border-primary group-hover:text-primary"><Plus className="size-3" /></span>
+                  ) : null}
+                </>
+              )}
+            </Link>
+          </Tip>
+        );
+      })}
+      {!collapsed && (
+        <Link href="/app/accounts" className="mx-3 mt-1.5 flex items-center justify-center gap-1.5 rounded-lg border border-dashed py-1.5 text-xs font-semibold text-muted-foreground transition hover:border-primary/50 hover:bg-accent hover:text-primary">
+          <Plus className="size-3.5" />Manage connections
+        </Link>
+      )}
+    </>
+  );
+}
+
+function NavItem({ item, pathname, collapsed }) {
+  const active = isActive(item.href, pathname);
+  return (
+    <Tip content={collapsed ? item.label : null} side="right">
+      <Link href={item.href} className={navLink(active, collapsed)}>
+        {active && !collapsed && <span className="absolute -left-3 top-1.5 h-6 w-1 rounded-r-full bg-primary" />}
+        <item.icon className={cn('size-[18px] shrink-0', !active && 'text-muted-foreground group-hover:text-foreground')} />
+        {!collapsed && item.label}
+      </Link>
+    </Tip>
   );
 }
 
@@ -200,22 +275,12 @@ function Sidebar({ ctx, workspace, pathname, collapsed, setCollapsed, mobile }) 
       </div>
 
       <nav className={cn('flex-1 space-y-0.5 overflow-y-auto pb-4 scrollbar-thin', collapsed ? 'px-2' : 'px-3')}>
-        {NAV.map((item, i) => item.section ? (
-          collapsed ? <div key={i} className="mx-3 my-3 h-px bg-border" /> : (
-            <div key={i} className="px-3 pb-1.5 pt-5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground/80">{item.section}</div>
-          )
-        ) : (
-          <Tip key={item.href} content={collapsed ? item.label : null} side="right">
-            <Link href={item.href}
-              className={cn('group relative flex items-center gap-3 rounded-lg py-2 text-[13.5px] font-semibold transition-colors',
-                collapsed ? 'justify-center px-0' : 'px-3',
-                isActive(item.href, pathname) ? 'bg-nav-active text-primary' : 'text-sidebar-foreground hover:bg-muted hover:text-foreground')}>
-              {isActive(item.href, pathname) && !collapsed && <span className="absolute -left-3 top-1.5 h-6 w-1 rounded-r-full bg-primary" />}
-              <item.icon className={cn('size-[18px] shrink-0', !isActive(item.href, pathname) && 'text-muted-foreground group-hover:text-foreground')} />
-              {!collapsed && item.label}
-            </Link>
-          </Tip>
-        ))}
+        <div className="pt-1" />
+        {NAV_TOP.map((item) => <NavItem key={item.href} item={item} pathname={pathname} collapsed={collapsed} />)}
+        <Suspense fallback={null}><ChannelNav workspace={workspace} pathname={pathname} collapsed={collapsed} /></Suspense>
+        {NAV.map((item, i) => (item.section
+          ? <SectionLabel key={i} collapsed={collapsed}>{item.section}</SectionLabel>
+          : <NavItem key={item.href} item={item} pathname={pathname} collapsed={collapsed} />))}
       </nav>
 
       {ctx.user.is_superadmin && (
@@ -285,7 +350,7 @@ export default function AppLayout({ children }) {
     );
   }
 
-  const section = EXTRA_TITLES[pathname] || NAV.find((n) => n.href && isActive(n.href, pathname))?.label || 'Dashboard';
+  const section = EXTRA_TITLES[pathname] || [...NAV_TOP, ...NAV].find((n) => n.href && isActive(n.href, pathname))?.label || 'Summary';
   const today = new Intl.DateTimeFormat('en-IN', { timeZone: workspace.timezone, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date());
 
   return (
@@ -306,6 +371,7 @@ export default function AppLayout({ children }) {
           <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-card/85 px-4 backdrop-blur-md lg:px-8">
             <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen((o) => !o)} aria-label="Menu">{mobileOpen ? <X /> : <Menu />}</Button>
             <nav className="flex min-w-0 items-center gap-1.5 text-sm" aria-label="Breadcrumb">
+              <BrandAvatar brand={workspace} className="hidden size-6 rounded-md text-[9px] sm:inline-flex" />
               <span className="hidden max-w-[220px] truncate font-medium text-muted-foreground sm:inline">{workspace.name}</span>
               <ChevronRight className="hidden size-4 text-muted-foreground/60 sm:block" />
               <span className="truncate font-bold">{section}</span>
