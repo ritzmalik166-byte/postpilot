@@ -14,12 +14,15 @@ export const youtubeOptionsSchema = z.object({
   madeForKids: z.boolean().default(false),
 });
 
+/** LinkedIn: post 2+ images as a swipeable document (PDF) instead of an image grid. */
+export const linkedinOptionsSchema = z.object({ linkedinDocument: z.literal(true) }).strict();
+
 export const postSchema = z.object({
   postType: z.enum(['feed', 'carousel', 'reel', 'story', 'video']),
   title: z.string().max(100).nullable().optional(),
   caption: z.string().max(5000).default(''),
   firstComment: z.string().max(2200).nullable().optional(),
-  options: youtubeOptionsSchema.nullable().optional(),
+  options: z.union([linkedinOptionsSchema, youtubeOptionsSchema]).nullable().optional(),
   mediaIds: z.array(z.number().int().positive()).max(10).default([]),
   accountIds: z.array(z.number().int().positive()).default([]),
   captionOverrides: z.record(z.string().max(5000)).optional(),

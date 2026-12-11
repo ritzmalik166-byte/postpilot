@@ -173,7 +173,7 @@ export const authorUrn = (externalId) => {
 
 // ---- Media upload ----------------------------------------------------------------
 
-async function readBytes(url) {
+export async function readBytes(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(600_000) });
   if (!res.ok) throw new LinkedInError(`Could not read the media file (HTTP ${res.status})`, { retryable: true });
   return Buffer.from(await res.arrayBuffer());
@@ -200,6 +200,20 @@ export async function uploadImage(token, owner, mediaUrl) {
   const { uploadUrl, image } = data.value;
   await putBytes(uploadUrl, await readBytes(mediaUrl), token);
   return image;
+}
+
+/** Upload a PDF as a LinkedIn document and return its URN (urn:li:document:...). */
+export async function uploadDocument(token, owner, pdf) {
+  const { data } = await li(token, 'POST', '/documents', { params: { action: 'initializeUpload' }, json: { initializeUploadRequest: { owner } } });
+  const { uploadUrl, document } = data.value;
+  await putBytes(uploadUrl, pdf, token);
+  return document;
+}
+
+/** Document status: WAITING_UPLOAD | PROCESSING | AVAILABLE | PROCESSING_FAILED */
+export async function documentStatus(token, documentUrn) {
+  const { data } = await li(token, 'GET', `/documents/${encodeURIComponent(documentUrn)}`);
+  return data.status;
 }
 
 /** Upload one video in the parts LinkedIn asks for, finalize, and return its URN (urn:li:video:...). */
