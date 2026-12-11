@@ -239,7 +239,16 @@ router.get('/accounts/linkedin/callback', ah(async (req, res) => {
   const st = state ? await one("SELECT * FROM oauth_states WHERE state = ? AND platform = 'linkedin' AND expires_at > NOW(3)", [state]) : null;
   if (!st || st.user_id !== req.user.id) return back({ error: 'The connection link expired. Please try again.' });
   await query('DELETE FROM oauth_states WHERE state = ?', [state]);
-  if (error || !code) return back({ error: error === 'user_cancelled_authorize' ? 'LinkedIn access was not granted.' : String(desc || error || 'LinkedIn did not grant access.') });
+  if (error || !code) {
+    // LinkedIn HTML-escapes its message (&quot;scope&quot;); decode it and explain the usual cause in plain words.
+    const said = String(desc || error || 'LinkedIn did not grant access.').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
+    const scope = /scope "?([a-z_]+)"? is not authorized/i.exec(said)?.[1];
+    return back({
+      error: error === 'user_cancelled_authorize' ? 'LinkedIn access was not granted.'
+        : scope ? `The LinkedIn app is not approved for "${scope}" yet. ${/organization|basicprofile/.test(scope) ? 'Company Pages need the Community Management API product on the LinkedIn app. Until it is approved, set LINKEDIN_SCOPES="openid profile w_member_social" on the server to connect personal profiles.' : 'Add the matching product to the LinkedIn app, or remove this scope from LINKEDIN_SCOPES.'}`
+          : said,
+    });
+  }
 
   try {
     const t = await linkedin.exchangeCode(String(code));
