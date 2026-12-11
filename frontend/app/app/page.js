@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, CalendarClock, CheckCircle2, Eye, AlertTriangle, PenSquare, ArrowRight, Link2, Rocket } from 'lucide-react';
+import { CalendarDays, CalendarClock, CheckCircle2, Eye, AlertTriangle, PenSquare, ArrowRight, Link2, Rocket, LayoutGrid, Plus } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession, useAccounts } from '@/lib/session';
 import { fmtDateTime, relative } from '@/lib/time';
 import { compact, cn } from '@/lib/utils';
 import { Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@/components/ui';
 import { PlatformIcon } from '@/components/brand';
+import { NetworkInsights } from '@/components/app/NetworkInsights';
 import { Thumb, Countdown } from '@/components/app/bits';
 import { PostDetail } from '@/components/app/PostDetail';
 import { InstagramInsights } from '@/components/app/InstagramInsights';
@@ -26,6 +27,7 @@ const ROADMAP = [
   { label: 'TikTok, X, Pinterest, Google Business', status: 'Phase 3', icons: ['tiktok', 'x', 'pinterest', 'gbp'] },
   { label: 'White-label reports and client portal', status: 'Phase 3' },
 ];
+const NETWORKS = ['instagram', 'facebook', 'youtube', 'linkedin'];
 const STACK = ['instagram', 'facebook', 'youtube', 'linkedin', 'gdrive', 'chatgpt'];
 const STACK_NAMES = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', linkedin: 'LinkedIn', gdrive: 'Google Drive', chatgpt: 'ChatGPT' };
 
@@ -33,9 +35,11 @@ export default function Dashboard() {
   const { user, workspace } = useSession();
   const tz = workspace.timezone;
   const [openId, setOpenId] = useState(null);
+  const [network, setNetwork] = useState('overview');
   const { data, isLoading } = useQuery({ queryKey: ['overview', workspace.id], queryFn: () => api('/analytics/overview'), refetchInterval: 20_000 });
   const { data: accounts } = useAccounts();
   const hour = Number(new Intl.DateTimeFormat('en', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(new Date()));
+  const of = (p) => (accounts || []).filter((a) => a.platform === p);
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   return (
@@ -72,6 +76,35 @@ export default function Dashboard() {
         </Card>
       )}
 
+      <div className="sticky top-0 z-10 -mx-1 flex gap-2 overflow-x-auto rounded-2xl border bg-card/95 p-1.5 shadow-sm backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Networks">
+        <button type="button" role="tab" aria-selected={network === 'overview'} onClick={() => setNetwork('overview')}
+          className={cn('flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition', network === 'overview' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+          <LayoutGrid className="size-4" />Overview
+        </button>
+        {NETWORKS.map((p) => {
+          const n = of(p).length;
+          return (
+            <button key={p} type="button" role="tab" aria-selected={network === p} onClick={() => setNetwork(p)}
+              className={cn('flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition', network === p ? 'bg-foreground text-background shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+              <PlatformIcon platform={p} className={cn('size-5 rounded-full', !n && network !== p && 'opacity-50 grayscale')} />{STACK_NAMES[p]}
+              {n ? <span className={cn('rounded-full px-1.5 text-[11px] tabular-nums', network === p ? 'bg-background/20' : 'bg-muted')}>{n}</span> : <Plus className="size-3.5 opacity-60" />}
+            </button>
+          );
+        })}
+      </div>
+
+      {network !== 'overview' && accounts && !of(network).length && (
+        <Card className="flex flex-col items-center gap-3 p-10 text-center">
+          <PlatformIcon platform={network} className="size-12 rounded-full" />
+          <h2 className="text-lg font-bold">{STACK_NAMES[network]} is not connected yet</h2>
+          <p className="max-w-md text-sm text-muted-foreground">Connect a {STACK_NAMES[network]} profile to this brand to see its numbers and posts here.</p>
+          <Button asChild variant="brand"><Link href="/app/accounts">Connect {STACK_NAMES[network]}<ArrowRight /></Link></Button>
+        </Card>
+      )}
+      {network === 'instagram' && of('instagram').length > 0 && <InstagramInsights accounts={accounts} tz={tz} />}
+      {network !== 'overview' && network !== 'instagram' && of(network).length > 0 && <NetworkInsights key={network} platform={network} accounts={accounts} tz={tz} />}
+
+      {network === 'overview' && (<>
       <Card className="grid grid-cols-2 divide-border overflow-hidden p-0 xl:grid-cols-4 xl:divide-x [&>*]:border-border max-xl:[&>*:nth-child(odd)]:border-r max-xl:[&>*:nth-child(-n+2)]:border-b">
         {[
           { href: '/app/posts', icon: CalendarClock, tone: 'text-violet-600 bg-violet-500/10', bar: 'bg-violet-500', label: 'Scheduled', period: 'Next 7 days', value: data?.scheduledNext7Days, hint: 'Posts waiting on the timer' },
@@ -92,7 +125,31 @@ export default function Dashboard() {
         ))}
       </Card>
 
-      {accounts?.some((a) => a.platform === 'instagram') && <InstagramInsights accounts={accounts} tz={tz} />}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        {NETWORKS.map((p) => {
+          const list = of(p);
+          return (
+            <button key={p} type="button" onClick={() => { setNetwork(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="group rounded-2xl border bg-card p-5 text-left shadow-sm transition hover:border-primary/40 hover:shadow-card">
+              <div className="flex items-center gap-2.5">
+                <PlatformIcon platform={p} className={cn('size-8 rounded-full', !list.length && 'opacity-50 grayscale')} />
+                <span className="text-sm font-semibold">{STACK_NAMES[p]}</span>
+                <ArrowRight className="ml-auto size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+              </div>
+              {list.length ? (
+                <>
+                  <div className="mt-3 font-display text-3xl font-extrabold tabular-nums leading-none">{compact(list.reduce((s, a) => s + (a.followers_count || 0), 0))}</div>
+                  <p className="mt-2 text-xs text-muted-foreground">{p === 'youtube' ? 'subscribers' : 'followers'} · {list.length} profile{list.length === 1 ? '' : 's'}</p>
+                </>
+              ) : (
+                <>
+                  <div className="mt-3 text-sm font-semibold text-muted-foreground">Not connected</div>
+                  <p className="mt-2 text-xs text-primary">Connect to see its numbers</p>
+                </>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
@@ -173,6 +230,8 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      </>)}
 
       <PostDetail postId={openId} onOpenChange={(o) => !o && setOpenId(null)} />
     </div>
