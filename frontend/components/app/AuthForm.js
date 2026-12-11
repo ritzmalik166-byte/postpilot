@@ -129,7 +129,7 @@ function Form({ mode, onStep }) {
     qc.setQueryData(['me'], data);
     const next = params.get('next');
     if (signup || !data.user?.onboarded_at) { router.replace('/welcome'); return; }
-    router.replace(next?.startsWith('/app') || next?.startsWith('/admin') ? next : '/app');
+    router.replace(['/app', '/admin', '/docs'].some((p) => next?.startsWith(p)) ? next : '/app');
   }
 
   async function submit(e) {

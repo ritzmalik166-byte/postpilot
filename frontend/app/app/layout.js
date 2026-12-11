@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard, PenSquare, CalendarDays, ListChecks, LayoutGrid, Images, BarChart3, Link2, ScrollText, Settings,
   Bell, Moon, Sun, LogOut, ChevronsUpDown, Plus, Check, Menu, X, Loader2, Plug, ShieldCheck, Ban, Search,
-  PanelLeftClose, PanelLeftOpen, ChevronRight, CalendarClock, UserRound, MessagesSquare, Megaphone,
+  PanelLeftClose, PanelLeftOpen, ChevronRight, CalendarClock, UserRound, MessagesSquare, Megaphone, CreditCard, Braces,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, getWorkspaceId, setWorkspaceId } from '@/lib/api';
@@ -38,6 +38,8 @@ const NAV = [
   { href: '/app/accounts', label: 'Connections', icon: Link2 },
   { href: '/app/integrations', label: 'Integrations', icon: Plug },
   { href: '/app/logs', label: 'Activity log', icon: ScrollText },
+  { href: '/app/billing', label: 'Plans & billing', icon: CreditCard },
+  { href: '/docs/api', label: 'API & Docs', icon: Braces },
   { href: '/app/settings', label: 'Settings', icon: Settings },
 ];
 const EXTRA_TITLES = { '/app/compose': 'Create post', '/app/profile': 'My profile' };

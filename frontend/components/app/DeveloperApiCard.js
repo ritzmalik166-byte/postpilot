@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Braces, BookOpen, Copy, Check, KeyRound, Trash2, AlertTriangle } from 'lucide-react';
+import { Braces, BookOpen, Copy, Check, KeyRound, Trash2, AlertTriangle, Lock } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { relative } from '@/lib/time';
@@ -56,12 +56,21 @@ export function DeveloperApiCard() {
         </div>
         <div className="flex gap-2">
           <Button asChild variant="outline"><Link href="/docs/api" target="_blank"><BookOpen />API docs</Link></Button>
-          {isAdmin && <Button variant="brand" onClick={() => setOpen(true)}><KeyRound />Create API key</Button>}
+          {isAdmin && data?.hasAccess && <Button variant="brand" onClick={() => setOpen(true)}><KeyRound />Create API key</Button>}
         </div>
       </div>
 
       <CardContent className="space-y-5 pt-5">
-        {!isAdmin ? <p className="text-sm text-muted-foreground">Only owners and admins of this brand can manage API keys.</p> : isLoading ? <Skeleton className="h-28" /> : (
+        {!isAdmin ? <p className="text-sm text-muted-foreground">Only owners and admins of this brand can manage API keys.</p> : isLoading ? <Skeleton className="h-28" /> : !data ? <p className="text-sm text-muted-foreground">Could not load the API details. Reload the page.</p> : !data.hasAccess ? (
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-8 text-center">
+            <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground"><Lock className="size-4" /></span>
+            <div>
+              <p className="font-semibold">The Developer API comes with a paid plan</p>
+              <p className="text-sm text-muted-foreground">This brand is on the Free plan. Upgrade to create API keys and connect your own apps.{data.keys.some((k) => !k.revoked_at) && ' Your existing keys are kept and will work again once you upgrade.'}</p>
+            </div>
+            <Button asChild variant="brand"><Link href="/app/billing">See plans</Link></Button>
+          </div>
+        ) : (
           <>
             {created && (
               <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
