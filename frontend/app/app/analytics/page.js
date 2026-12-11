@@ -1,16 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { BarChart3, Users, Eye, Heart, Send, Sparkles, ExternalLink, MessageCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession, useAccounts } from '@/lib/session';
 import { fmt, WEEKDAY_NAMES } from '@/lib/time';
-import { compact, pct, POST_TYPES } from '@/lib/utils';
+import { compact, pct, POST_TYPES, cn } from '@/lib/utils';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, Select, Segmented, Skeleton, EmptyState, Button, PageHeader, Badge } from '@/components/ui';
 import { Thumb } from '@/components/app/bits';
+import { PlatformIcon, PLATFORM_NAMES } from '@/components/brand';
 import { FacebookInsights } from '@/components/app/FacebookInsights';
 
 const AXIS = { fontSize: 11, fill: 'hsl(var(--muted-foreground))' };
@@ -39,13 +41,20 @@ function Stat({ icon: Icon, label, value, sub }) {
   );
 }
 
-export default function AnalyticsPage() {
+function Analytics() {
   const { workspace } = useSession();
   const tz = workspace.timezone;
-  const { data: accounts } = useAccounts();
+  const { data: allAccounts } = useAccounts();
   const [accountId, setAccountId] = useState('');
   const [days, setDays] = useState('30');
+  // ?network=facebook narrows the page to one channel of the brand (the sidebar's Channels links land here).
+  const router = useRouter();
+  const param = useSearchParams().get('network');
+  const used = [...new Set((allAccounts || []).map((a) => a.platform))];
+  const network = param && PLATFORM_NAMES[param] ? param : null;
+  const accounts = network ? allAccounts?.filter((a) => a.platform === network) : allAccounts;
   const account = accounts?.find((a) => String(a.id) === accountId) || accounts?.[0];
+  const go = (n) => { setAccountId(''); router.replace(n ? `/app/analytics?network=${n}` : '/app/analytics'); };
 
   const { data, isLoading } = useQuery({
     queryKey: ['analytics', workspace.id, account?.id, days],
@@ -58,6 +67,10 @@ export default function AnalyticsPage() {
     enabled: !!account,
   });
 
+  if (network && accounts && !accounts.length) {
+    return <EmptyState icon={BarChart3} title={`${PLATFORM_NAMES[network]} isn't connected to this brand`} description={`Connect a ${PLATFORM_NAMES[network]} profile to see its followers, reach and engagement here.`}
+      action={<div className="flex gap-2"><Button asChild><Link href={`/app/accounts?connect=${network}`}>Connect {PLATFORM_NAMES[network]}</Link></Button>{used.length > 0 && <Button variant="outline" onClick={() => go(null)}>See all channels</Button>}</div>} />;
+  }
   if (accounts && !accounts.length) {
     return <EmptyState icon={BarChart3} title="No accounts yet" description="Connect an Instagram account or Facebook Page to see followers, reach and engagement." action={<Button asChild><Link href="/app/accounts">Connect account</Link></Button>} />;
   }
@@ -70,11 +83,23 @@ export default function AnalyticsPage() {
 
   return (
     <div className="min-w-0 space-y-6">
-      <PageHeader title="Analytics" description="Performance of posts published through PostPilot. Updated every 6 hours."
+      <PageHeader title={network ? `${PLATFORM_NAMES[network]} analytics` : 'Analytics'} description="Performance of posts published through PostPilot. Updated every 6 hours."
         actions={<>
           {accounts?.length > 1 && <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-64">{accounts.map((a) => <option key={a.id} value={a.id}>{a.platform === 'instagram' ? '@' : ''}{['linkedin', 'facebook'].includes(a.platform) ? a.display_name || a.username : a.username} · {{ youtube: 'YouTube', linkedin: 'LinkedIn', facebook: 'Facebook' }[a.platform] || 'Instagram'}</option>)}</Select>}
           <Segmented value={days} onChange={setDays} options={[{ value: '7', label: '7d' }, { value: '30', label: '30d' }, { value: '90', label: '90d' }]} />
         </>} />
+
+      {used.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Channel">
+          {[null, ...used].map((n) => (
+            <button key={n || 'all'} type="button" role="tab" aria-selected={network === n} onClick={() => go(n)}
+              className={cn('inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition',
+                network === n ? 'border-primary bg-accent text-primary' : 'bg-card text-muted-foreground hover:border-input hover:text-foreground')}>
+              {n ? <PlatformIcon platform={n} size="sm" /> : <BarChart3 className="size-4" />}{n ? PLATFORM_NAMES[n] : 'All channels'}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {isLoading ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[118px]" />) : (
@@ -176,4 +201,8 @@ export default function AnalyticsPage() {
       </div>
     </div>
   );
+}
+
+export default function AnalyticsPage() {
+  return <Suspense><Analytics /></Suspense>;
 }
