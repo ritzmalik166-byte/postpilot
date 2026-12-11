@@ -152,7 +152,7 @@ async function savePost(conn, wsId, userId, body, platforms, existingId = null, 
 
 const ACTION = { draft: 'drafted', schedule: 'scheduled', publish_now: 'publish_now' };
 const VERB = { draft: 'Saved draft', schedule: 'Scheduled', publish_now: 'Publishing now' };
-const SOURCE = { chatgpt: ' (via ChatGPT)', ai: ' (via AI connector)', drive: ' (from Google Drive)' };
+const SOURCE = { chatgpt: ' (via ChatGPT)', ai: ' (via AI connector)', drive: ' (from Google Drive)', api: ' (via API)' };
 
 const snippet = (body) => (body.title || body.caption || '').slice(0, 60) || `${body.postType} post`;
 
