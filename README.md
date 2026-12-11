@@ -42,7 +42,31 @@ Open http://localhost:3100, create an account, go to **Accounts → Add demo acc
 
 The account must be an Instagram **Business** or **Creator** account.
 
-## ChatGPT connector (Instagram content from ChatGPT)
+## Facebook Pages, inbox and Meta ads reporting
+
+These use the same Meta app and the same Facebook Login for Business configuration (`INSTAGRAM_CONFIG_ID`) as Instagram. One sign-in adds the Pages and the Instagram accounts the person ticks.
+
+| Feature | Where | Permissions |
+|---|---|---|
+| Publish and schedule to a Page (text, photo, multi-photo, video, first comment) | Create post | `pages_manage_posts`, `pages_manage_engagement` |
+| Inbox: Page comments and Messenger, Instagram comments and DMs, reply from the app | Inbox | `pages_read_user_content`, `pages_manage_engagement`, `pages_messaging`, `instagram_manage_comments`, `instagram_manage_messages` |
+| Page insights | Analytics (choose a Page) | `read_insights` |
+| Ads reporting, read only | Ads reporting | `ads_read` |
+| Webhook subscription of each Page on connect | automatic | `pages_manage_metadata` |
+
+Setup:
+
+1. `npm run migrate` (adds `006_facebook_inbox.sql`).
+2. Set `META_WEBHOOK_VERIFY_TOKEN` in `backend/.env`. In the Meta app open **Webhooks**, set the callback URL to `{APP_URL}/api/webhooks/meta` with the same verify token, and subscribe **Page** → `feed`, `messages` and **Instagram** → `comments`, `messages`.
+3. Reconnect Facebook under **Connections** so the token carries the new permissions.
+
+Rules the inbox enforces: replies are written by a person, one conversation at a time; a direct message can only be answered within 24 hours of the customer's last message; nothing is sent automatically or in bulk. PostPilot has no code that creates or edits ads.
+
+### Meta App Review account
+
+The reviewer cannot receive SMS. Set `REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_CODE` (6 digits) in `backend/.env`, restart, and run `npm run review-user` in `backend/`. That one account signs in with its password and the fixed code instead of an SMS; every other account still gets an SMS code. Remove the two settings when the review is over.
+
+## AI connector (Instagram content from ChatGPT, Claude, Lovable and other MCP tools)
 
 ChatGPT has no API for reading your chats, so it pushes to PostPilot instead: PostPilot is an **MCP server** that you add to ChatGPT as a connector. From any chat you can then say *"write 3 Diwali posts with images and send them to PostPilot"*.
 
@@ -59,7 +83,9 @@ ChatGPT has no API for reading your chats, so it pushes to PostPilot instead: Po
 
 - Images are downloaded into the media library and converted to JPEG.
 - If something blocks scheduling (no image, a time in the past), the post is kept as a draft and ChatGPT is told why.
-- Posts are tagged **ChatGPT**, and every call is in the activity log.
+- Posts are tagged with the tool's name (**ChatGPT**, **Claude**, ...), and every call is in the activity log.
+- **Any MCP client works**, not only ChatGPT: add the same kind of link as a custom connector / remote MCP server (Streamable HTTP, no authentication) in Claude, Lovable, Cursor and others. Use one link per tool. The tool names itself in the MCP handshake (`clientInfo.name`); PostPilot stores that on the link (`api_keys.client`, migration `007_ai_connectors.sql`) and shows the tool's logo on the Integrations card once it has connected. Tool detection is in `backend/src/services/aiClients.js`, logos in `frontend/components/brand.js`.
+- Image and video generators that are not MCP clients (Freepik, Kling) cannot connect by themselves. Generate there, then give the public file URL to a connected assistant, which passes it in `media_urls`.
 - The key in the URL is stored hashed and can be revoked at any time.
 
 ## Google Drive → YouTube
@@ -124,7 +150,7 @@ backend/src
   config/        env (zod), MySQL pool, logger
   db/            migrate.js + migrations/*.sql
   middleware/    session auth, workspace + role check, errors
-  modules/       auth, workspaces, accounts, media, posts, logs, analytics, notifications, integrations, mcp (ChatGPT)
+  modules/       auth, workspaces, accounts, media, posts, logs, analytics, notifications, integrations, mcp (AI connector)
   platforms/     network registry. Add a network = one adapter + one line here
   integrations/instagram/   Graph API client + adapter (validate, publish, sync)
   integrations/google/      Google OAuth, YouTube upload adapter, Drive client + demo simulator
@@ -146,5 +172,5 @@ No database change is needed: `social_accounts.platform` is open-ended.
 
 ## Roadmap
 
-- **Phase 2:** team invites, client approval links, Razorpay billing + GST invoices, AI captions, Facebook Pages, LinkedIn, Threads
-- **Phase 3:** TikTok, X, Pinterest, Google Business Profile, unified inbox, white-label PDF reports, public API
+- **Phase 2:** team invites, client approval links, Razorpay billing + GST invoices, AI captions, Threads
+- **Phase 3:** TikTok, X, Pinterest, Google Business Profile, white-label PDF reports, public API
