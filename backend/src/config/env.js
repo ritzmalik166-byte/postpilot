@@ -61,6 +61,11 @@ const schema = z.object({
   YOUTUBE_SIMULATOR: bool(false),
   DRIVE_SCAN_MINUTES: int(10),
 
+  // Razorpay (paid plans). Plans & billing shows "payments not set up" until KEY_ID and KEY_SECRET are set.
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(), // same value as in Razorpay Dashboard → Webhooks
+
   // LinkedIn app (linkedin.com/developers): Company Pages need the Community Management API product.
   LINKEDIN_CLIENT_ID: z.string().optional(),
   LINKEDIN_CLIENT_SECRET: z.string().optional(),

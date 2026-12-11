@@ -1,19 +1,11 @@
 import Link from 'next/link';
 import { Logo } from '@/components/brand';
 import { LEGAL } from '@/components/LegalPage';
+import { DocsGate, ApiLimitsTable } from '@/components/DocsParts';
 
 export const metadata = { title: 'API documentation', description: 'Connect your website, CRM or app to PostPilot with the REST API.' };
 
 const BASE = `${LEGAL.site}/api/v1`;
-
-// Keep in step with backend/src/services/apiPlans.js
-const PLANS = [
-  ['Free', '30', '1,000'],
-  ['Starter', '60', '10,000'],
-  ['Pro', '120', '50,000'],
-  ['Agency', '300', '2,50,000'],
-  ['Enterprise', '600', '10,00,000'],
-];
 
 const NAV = [
   ['start', 'Getting started'], ['auth', 'Authentication'], ['limits', 'Plans and limits'], ['responses', 'Responses and errors'],
@@ -53,11 +45,12 @@ function Params({ rows }) {
 
 export default function ApiDocsPage() {
   return (
+    <DocsGate>
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur">
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-3"><Logo /><span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">API v1</span></div>
-          <Link href="/app/integrations" className="text-sm font-semibold text-primary hover:underline">Get an API key</Link>
+          <div className="flex items-center gap-5 text-sm font-semibold"><Link href="/app/billing" className="text-muted-foreground hover:text-foreground">Plans</Link><Link href="/app/integrations" className="text-primary hover:underline">Get an API key</Link></div>
         </div>
       </header>
 
@@ -73,6 +66,7 @@ export default function ApiDocsPage() {
             <h1 className="font-display text-3xl font-extrabold tracking-tight">PostPilot API</h1>
             <p className="mt-3 text-muted-foreground">Use the API to connect your own website, CRM or app to PostPilot. You can read your connected profiles, posts and results, and create drafts or scheduled posts.</p>
             <ol className="mt-5 list-decimal space-y-2 pl-6">
+              <li>The API comes with every paid plan. If your brand is on Free, upgrade it under <Link href="/app/billing" className="text-primary underline">Plans &amp; billing</Link>.</li>
               <li>In PostPilot, open <b>Integrations → Developer API</b> and click <b>Create API key</b>. Only owners and admins of a brand can do this.</li>
               <li>Copy the key. It is shown once.</li>
               <li>Call the API from your server with the key in the <code>Authorization</code> header.</li>
@@ -98,13 +92,8 @@ export default function ApiDocsPage() {
 
           <section id="limits" className="scroll-mt-24 border-t pt-10">
             <h2 className="font-display text-xl font-bold">Plans and limits</h2>
-            <p className="mt-3">Every request counts towards your brand&apos;s monthly quota, including requests that return an error after the key is accepted. The quota is shared by all keys of the brand and starts again on the 1st of each month (UTC).</p>
-            <div className="mt-4 overflow-x-auto rounded-xl border">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-semibold">Plan</th><th className="px-3 py-2 font-semibold">Requests per minute, per key</th><th className="px-3 py-2 font-semibold">Requests per month, per brand</th></tr></thead>
-                <tbody className="divide-y">{PLANS.map(([p, min, mon]) => <tr key={p}><td className="px-3 py-2 font-semibold">{p}</td><td className="px-3 py-2 tabular-nums">{min}</td><td className="px-3 py-2 tabular-nums">{mon}</td></tr>)}</tbody>
-              </table>
-            </div>
+            <p className="mt-3">Every request counts towards your brand&apos;s monthly quota, including requests that return an error after the key is accepted. The quota is shared by all keys of the brand and starts again on the 1st of each month (UTC). The Free plan has no API access.</p>
+            <ApiLimitsTable />
             <p className="mt-4">Each response tells you where you stand:</p>
             <Params rows={[
               ['X-RateLimit-Limit', 'header', 'Requests allowed per minute for this key.'],
@@ -113,7 +102,7 @@ export default function ApiDocsPage() {
               ['X-Quota-Remaining', 'header', 'Requests left this month.'],
               ['Retry-After', 'header', 'On a 429 for the minute limit: seconds to wait before trying again.'],
             ]} />
-            <p className="mt-4">Over a limit, the API answers <code>429</code> with the code <code>rate_limited</code> (wait and retry) or <code>quota_exceeded</code> (wait for next month or upgrade the plan). To upgrade, write to <a className="text-primary underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.</p>
+            <p className="mt-4">Over a limit, the API answers <code>429</code> with the code <code>rate_limited</code> (wait and retry) or <code>quota_exceeded</code> (wait for next month or upgrade the plan under <Link href="/app/billing" className="text-primary underline">Plans &amp; billing</Link>).</p>
           </section>
 
           <section id="responses" className="scroll-mt-24 border-t pt-10">
@@ -134,6 +123,7 @@ export default function ApiDocsPage() {
               ['400 invalid_request', 'error', 'A field is missing or wrong. details lists the fields.'],
               ['400 media_import_failed', 'error', 'A media URL could not be downloaded or is not an image or video we accept.'],
               ['401 missing_key / invalid_key', 'error', 'No key was sent, or the key is wrong or revoked.'],
+              ['402 plan_required', 'error', 'The brand is on the Free plan, or its paid period has ended. Upgrade to use the API.'],
               ['403 read_only_key', 'error', 'The key cannot create things.'],
               ['404 not_found / account_not_found / media_not_found', 'error', 'The thing does not exist in this brand.'],
               ['422 validation_failed', 'error', 'The post breaks a platform rule. details.problems says what to fix.'],
@@ -269,5 +259,6 @@ export default function ApiDocsPage() {
         </main>
       </div>
     </div>
+    </DocsGate>
   );
 }

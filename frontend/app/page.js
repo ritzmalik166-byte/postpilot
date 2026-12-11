@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import {
   CalendarClock, LayoutGrid, ScrollText, BarChart3, Users, Timer, ShieldCheck, Sparkles, Check, ArrowRight, Images, Film,
-  MessageSquare, RefreshCw, IndianRupee, MessagesSquare, Megaphone, Send,
+  MessageSquare, RefreshCw, IndianRupee, MessagesSquare, Megaphone, Send, Braces,
 } from 'lucide-react';
 import { Logo, PlatformIcon, BrandLogo, PLATFORM_NAMES } from '@/components/brand';
 import { Button } from '@/components/ui';
 import { SignedInRedirect } from '@/components/SignedInRedirect';
+import { HomePricing } from '@/components/HomePricing';
 
 const FEATURES = [
   { icon: Timer, title: 'Exact-time scheduler', text: 'Pick the minute. A live countdown shows what goes out next, and failed attempts retry automatically.' },
@@ -26,12 +27,6 @@ const FORMATS = [
   { icon: MessageSquare, label: 'First comment' },
 ];
 
-const PLANS = [
-  { name: 'Free', price: '0', desc: 'Try it out', items: ['1 brand', '3 profiles', '10 scheduled posts / month', 'Activity logs'] },
-  { name: 'Starter', price: '799', desc: 'Solo creators and small businesses', items: ['1 brand', '8 profiles', 'Unlimited scheduling', 'Analytics'] },
-  { name: 'Pro', price: '2,499', desc: 'Growing brands', items: ['5 brands', '2 team members', 'Approvals', 'Best-time insights'], featured: true },
-  { name: 'Agency', price: '6,999', desc: 'Agencies managing clients', items: ['25 brands', '10 team members', 'White-label reports', 'Client portal'] },
-];
 
 const FAQ = [
   ['Which Instagram accounts work?', 'Business and Creator accounts. A personal account can switch for free in the Instagram app settings.'],
@@ -96,6 +91,7 @@ export default function Landing() {
             <a href="#features" className="hover:text-foreground">Features</a>
             <a href="#pricing" className="hover:text-foreground">Pricing</a>
             <a href="#faq" className="hover:text-foreground">FAQ</a>
+            <Link href="/docs/api" className="hover:text-foreground">API &amp; Docs</Link>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <Button asChild variant="ghost"><Link href="/login">Sign in</Link></Button>
@@ -171,18 +167,15 @@ export default function Landing() {
 
       <section id="pricing" className="border-t bg-card py-20">
         <div className="container">
-          <div className="text-center"><h2 className="text-3xl font-bold sm:text-4xl">Simple pricing in rupees</h2><p className="mt-3 text-muted-foreground">Start free. Paid plans launch with billing in the next phase.</p></div>
-          <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-            {PLANS.map((p) => (
-              <div key={p.name} className={`relative flex flex-col rounded-2xl border bg-card p-6 shadow-sm ${p.featured ? 'ring-2 ring-primary' : ''}`}>
-                {p.featured && <span className="absolute -top-3 left-6 rounded-full bg-primary px-3 py-0.5 text-xs font-semibold text-primary-foreground">Most popular</span>}
-                <h3 className="font-semibold">{p.name}</h3>
-                <p className="text-xs text-muted-foreground">{p.desc}</p>
-                <p className="mt-4"><span className="font-display text-4xl font-bold">₹{p.price}</span><span className="text-sm text-muted-foreground">/month</span></p>
-                <ul className="mt-5 flex-1 space-y-2 text-sm">{p.items.map((i) => <li key={i} className="flex items-center gap-2"><Check className="size-4 text-success" />{i}</li>)}</ul>
-                <Button asChild variant={p.featured ? 'brand' : 'outline'} className="mt-6"><Link href="/signup">{p.price === '0' ? 'Start free' : 'Join early access'}</Link></Button>
-              </div>
-            ))}
+          <div className="text-center"><h2 className="text-3xl font-bold sm:text-4xl">Simple pricing, in rupees or dollars</h2><p className="mt-3 text-muted-foreground">Start free. Upgrade inside the app when you need more.</p></div>
+          <div className="mt-10"><HomePricing /></div>
+          <div className="mx-auto mt-10 flex max-w-3xl flex-col items-center gap-4 rounded-2xl border bg-background p-6 text-center sm:flex-row sm:text-left">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><Braces className="size-5" /></span>
+            <div className="flex-1">
+              <h3 className="font-semibold">Developer API on every paid plan</h3>
+              <p className="text-sm text-muted-foreground">Connect your website, CRM or app: read profiles, posts and results, and create scheduled posts. Sign in to read the docs and create API keys.</p>
+            </div>
+            <Button asChild variant="outline"><Link href="/docs/api">API &amp; Docs<ArrowRight /></Link></Button>
           </div>
         </div>
       </section>
@@ -217,6 +210,7 @@ export default function Landing() {
         <div className="container flex flex-col items-center justify-between gap-4 text-sm text-muted-foreground sm:flex-row">
           <Logo />
           <div className="flex gap-5">
+            <Link href="/docs/api" className="hover:text-foreground">API &amp; Docs</Link>
             <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
             <Link href="/terms" className="hover:text-foreground">Terms</Link>
             <Link href="/data-deletion" className="hover:text-foreground">Data deletion</Link>

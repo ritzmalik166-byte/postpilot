@@ -1,4 +1,5 @@
 import { query } from '../config/db.js';
+import { expirePlans } from './billing.service.js';
 import { logger } from '../config/logger.js';
 import { encrypt, decrypt } from '../utils/crypto.js';
 import { getAdapter } from '../platforms/index.js';
@@ -125,6 +126,7 @@ export async function runMaintenance() {
   await syncAccounts();
   await syncPostMetrics();
   await syncInboxes();
+  await expirePlans();
   await query('DELETE FROM oauth_states WHERE expires_at < NOW(3)');
   await query('DELETE FROM oauth_pending WHERE expires_at < NOW(3)');
   await query('DELETE FROM sessions WHERE expires_at < NOW(3)');
