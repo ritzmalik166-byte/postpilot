@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef } from 'react';
+import { Children, forwardRef, isValidElement, useRef, useState } from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva } from 'class-variance-authority';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
@@ -9,7 +9,7 @@ import * as TabsPrimitive from '@radix-ui/react-tabs';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
-import { X, Loader2 } from 'lucide-react';
+import { X, Loader2, ChevronDown, Check, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // ---- Button ------------------------------------------------------------------
@@ -53,11 +53,84 @@ Input.displayName = 'Input';
 export const Textarea = forwardRef(({ className, ...props }, ref) => <textarea ref={ref} className={cn(field, 'min-h-[90px] py-2.5 leading-relaxed', className)} {...props} />);
 Textarea.displayName = 'Textarea';
 
-export const Select = forwardRef(({ className, children, ...props }, ref) => (
-  <select ref={ref} className={cn(field, 'h-10 pr-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 fill=%27none%27 stroke=%27%23888%27 stroke-width=%272%27%3E%3Cpath d=%27m4 6 4 4 4-4%27/%3E%3C/svg%3E")] bg-[right_0.6rem_center] bg-no-repeat', className)} {...props}>
-    {children}
-  </select>
-));
+/** Flattens <option> children (arrays, fragments, conditionals) into [{ value, label, disabled }]. */
+function readOptions(children, out = []) {
+  Children.forEach(children, (c) => {
+    if (!isValidElement(c)) return;
+    if (c.type === 'option') out.push({ value: String(c.props.value ?? ''), label: c.props.children, disabled: c.props.disabled });
+    else readOptions(c.props.children, out);
+  });
+  return out;
+}
+const textOf = (node) => (node == null || typeof node === 'boolean' ? '' : Array.isArray(node) ? node.map(textOf).join('') : isValidElement(node) ? textOf(node.props.children) : String(node));
+
+/**
+ * Custom dropdown with the same API as a native <select>: pass <option> children, `value`, and `onChange(e)`
+ * that reads `e.target.value` (always a string). Long lists get a search box.
+ */
+export const Select = forwardRef(({ className, children, value, onChange, disabled, placeholder = 'Select…', name, id, 'aria-label': ariaLabel }, ref) => {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const listRef = useRef(null);
+  const options = readOptions(children);
+  const current = String(value ?? '');
+  const selected = options.find((o) => o.value === current);
+  const searchable = options.length > 8;
+  const q = query.trim().toLowerCase();
+  const shown = q ? options.filter((o) => textOf(o.label).toLowerCase().includes(q)) : options;
+
+  const pick = (o) => {
+    setOpen(false);
+    if (o.value !== current) onChange?.({ target: { value: o.value, name } });
+  };
+  const move = (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...(listRef.current?.querySelectorAll('[role="option"]:not(:disabled)') || [])];
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement);
+    items[e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length].focus();
+  };
+
+  return (
+    <PopoverPrimitive.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQuery(''); }}>
+      <PopoverPrimitive.Trigger asChild disabled={disabled}>
+        <button ref={ref} id={id} type="button" role="combobox" aria-expanded={open} aria-label={ariaLabel}
+          className={cn(field, 'h-10 items-center justify-between gap-2 text-left data-[state=open]:border-primary data-[state=open]:ring-[3px] data-[state=open]:ring-primary/15', className)}>
+          <span className={cn('min-w-0 truncate', !selected && 'text-muted-foreground')}>{selected ? selected.label : placeholder}</span>
+          <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+        </button>
+      </PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content align="start" sideOffset={6} onKeyDown={move}
+          onOpenAutoFocus={(e) => { if (!searchable) { e.preventDefault(); (listRef.current?.querySelector('[aria-selected="true"]') || listRef.current?.querySelector('[role="option"]'))?.focus(); } }}
+          className="z-50 min-w-[var(--radix-popover-trigger-width)] max-w-[min(24rem,calc(100vw-1rem))] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
+          {searchable && (
+            <div className="flex items-center gap-2 border-b px-3">
+              <Search className="size-4 shrink-0 text-muted-foreground" />
+              <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…"
+                onKeyDown={(e) => { if (e.key === 'Enter' && shown.length) { e.preventDefault(); pick(shown.find((o) => !o.disabled) || shown[0]); } }}
+                className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/80" />
+            </div>
+          )}
+          <div ref={listRef} role="listbox" className="max-h-64 overflow-y-auto p-1 scrollbar-thin">
+            {shown.map((o) => {
+              const active = o.value === current;
+              return (
+                <button key={o.value} type="button" role="option" aria-selected={active} disabled={o.disabled} onClick={() => pick(o)}
+                  className={cn('flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-50', active && 'bg-primary/10 font-semibold text-primary hover:bg-primary/15 focus-visible:bg-primary/15')}>
+                  <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                  {active && <Check className="size-4 shrink-0" />}
+                </button>
+              );
+            })}
+            {!shown.length && <p className="px-2.5 py-4 text-center text-sm text-muted-foreground">No matches</p>}
+          </div>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
+});
 Select.displayName = 'Select';
 
 export const Label = ({ className, ...props }) => <label className={cn('text-[13px] font-semibold leading-none text-foreground/90', className)} {...props} />;

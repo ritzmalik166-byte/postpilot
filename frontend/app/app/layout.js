@@ -59,6 +59,21 @@ function Notifications({ workspaceId }) {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ['notifications', workspaceId], queryFn: () => api('/notifications'), refetchInterval: 30_000 });
   const readAll = useMutation({ mutationFn: () => api('/notifications/read-all', { method: 'POST' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
+  const router = useRouter();
+  // Live push: the API streams each new notification; show it as a pop-up and refresh the bell. Polling above stays as the fallback.
+  useEffect(() => {
+    if (!workspaceId || typeof EventSource === 'undefined') return undefined;
+    const es = new EventSource(`/api/notifications/stream?workspaceId=${workspaceId}`, { withCredentials: true });
+    es.onmessage = (e) => {
+      let n;
+      try { n = JSON.parse(e.data); } catch { return; }
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+      qc.invalidateQueries({ queryKey: ['posts'] });
+      const show = { success: toast.success, error: toast.error, warning: toast.warning }[n.level] || toast.info;
+      show(n.title, { description: n.body || undefined, duration: 8000, action: n.link ? { label: 'Open', onClick: () => router.push(n.link) } : undefined });
+    };
+    return () => es.close();
+  }, [workspaceId, qc, router]);
   const tone = { success: 'bg-success', error: 'bg-destructive', warning: 'bg-warning', info: 'bg-primary' };
   return (
     <Popover onOpenChange={(o) => { if (!o && data?.unread) readAll.mutate(); }}>

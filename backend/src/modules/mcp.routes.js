@@ -11,7 +11,7 @@ import { ah, HttpError } from '../utils/http.js';
 import { zonedToUtc, fmtInTz } from '../utils/time.js';
 import { importFromUrl } from '../services/media.service.js';
 import { createPost } from '../services/posts.service.js';
-import { logActivity } from '../services/activity.js';
+import { logActivity, notify } from '../services/activity.js';
 import { detectClient, clientLabel } from '../services/aiClients.js';
 
 /**
@@ -143,6 +143,16 @@ function buildServer(key) {
       ? `Scheduled ${postType} post #${post.id} for ${where} at ${when} (${ws.tz}).`
       : `Saved ${postType} post #${post.id} as a draft for ${where}${when ? `, planned for ${when}` : ''}.`;
     if (!media.length) notes.push('No image or video was attached; add one in PostPilot before scheduling.');
+
+    // Tell the team at once: who (the person whose connector link the tool used) did what, with which tool.
+    const owner = key.created_by ? await one('SELECT name FROM users WHERE id = ?', [key.created_by]) : null;
+    const snippet = (args.caption || '').split('\n')[0].slice(0, 80);
+    await notify(ws.id, {
+      level: 'info',
+      title: `${owner?.name || 'Someone'} ${post.status === 'scheduled' ? 'scheduled' : 'drafted'} a ${postType} with ${tool}`,
+      body: `${where || 'No profile'}${when ? ` · ${when}` : ''}${snippet ? ` · ${snippet}` : ''}`,
+      link: `/app/posts?open=${post.id}`,
+    });
     const link = appLink(`/app/posts?open=${post.id}`);
     return text(`${summary}\n${notes.join('\n')}\nOpen in PostPilot: ${link}`.trim(), {
       post_id: post.id, status: post.status, post_type: postType, scheduled_at: post.scheduled_at, accounts: targets.map((a) => a.username),

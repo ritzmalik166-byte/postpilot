@@ -1,17 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import {
   Users, Eye, PlayCircle, Heart, MessageCircle, Bookmark, Send, MousePointerClick, UserRound, RefreshCw, ExternalLink,
-  Images, Film, Image as ImageIcon, AlertTriangle, Sparkles, Instagram, Trophy, Copy, Check, Activity, Percent,
+  Images, Film, Image as ImageIcon, AlertTriangle, Sparkles, Instagram, Trophy, Copy, Check, Activity, Percent, ChevronDown, UserPlus,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { compact, pct, cn } from '@/lib/utils';
 import { fmt, relative } from '@/lib/time';
 import {
-  Avatar, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, Kpi, Segmented, Select, Skeleton, Tip,
+  Avatar, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, Kpi, Popover, PopoverContent, PopoverTrigger, Segmented, Skeleton, Tip,
 } from '@/components/ui';
 
 const AXIS = { fontSize: 11, fill: 'hsl(var(--muted-foreground))' };
@@ -176,6 +177,58 @@ function PostDialog({ post, posts, tz, username, onClose }) {
   );
 }
 
+/** Gmail-style account switcher: avatar in the corner, current profile on top, the others one click away. */
+function ProfileSwitcher({ accounts, current, onPick }) {
+  const [open, setOpen] = useState(false);
+  const others = accounts.filter((a) => a.id !== current.id);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tip content={`Instagram profile: @${current.username}`} side="bottom">
+        <PopoverTrigger asChild>
+          <button type="button" aria-label="Switch Instagram profile" className="relative rounded-full outline-none transition hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-primary/30">
+            <span className="block rounded-full bg-gradient-to-tr from-amber-500 via-pink-500 to-fuchsia-600 p-[2px]">
+              <Avatar src={current.avatar_url} name={current.username} className="size-9 border-2 border-card" />
+            </span>
+            {accounts.length > 1 && <span className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full border bg-card text-muted-foreground shadow-sm"><ChevronDown className="size-3" /></span>}
+          </button>
+        </PopoverTrigger>
+      </Tip>
+      <PopoverContent className="w-80 overflow-hidden rounded-3xl bg-muted p-2">
+        <div className="rounded-2xl bg-card px-4 pb-4 pt-5 text-center">
+          <p className="truncate text-sm font-medium text-muted-foreground">@{current.username}</p>
+          <span className="mx-auto mt-3 block w-fit rounded-full bg-gradient-to-tr from-amber-500 via-pink-500 to-fuchsia-600 p-[3px]">
+            <Avatar src={current.avatar_url} name={current.username} className="size-16 border-[3px] border-card text-xl" />
+          </span>
+          <p className="mt-2 truncate font-display text-lg font-bold">{current.display_name || current.username}</p>
+          <p className="text-xs text-muted-foreground">{compact(current.followers_count)} followers · {compact(current.media_count)} posts</p>
+          <Button asChild variant="outline" size="sm" className="mt-3 rounded-full">
+            <a href={`https://instagram.com/${current.username}`} target="_blank" rel="noreferrer"><Instagram />Open on Instagram</a>
+          </Button>
+        </div>
+        <div className="mt-1 overflow-hidden rounded-2xl bg-card">
+          {others.length > 0 && <p className="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Switch profile</p>}
+          <div className="max-h-56 overflow-y-auto scrollbar-thin">
+            {others.map((a) => (
+              <button key={a.id} type="button" onClick={() => { onPick(a.id); setOpen(false); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-none">
+                <Avatar src={a.avatar_url} name={a.username} className="size-9" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{a.display_name || a.username}</span>
+                  <span className="block truncate text-xs text-muted-foreground">@{a.username}</span>
+                </span>
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{compact(a.followers_count)}</span>
+              </button>
+            ))}
+          </div>
+          <Link href="/app/accounts" className={cn('flex items-center gap-3 px-4 py-3 text-sm font-semibold transition hover:bg-muted/70', others.length > 0 && 'border-t')}>
+            <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary"><UserPlus className="size-4" /></span>
+            Add another profile
+          </Link>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** Live Instagram insights for one connected profile: totals, daily reach and every recent post with its numbers. */
 export function InstagramInsights({ accounts, tz }) {
   const ig = accounts.filter((a) => a.platform === 'instagram');
@@ -233,15 +286,11 @@ export function InstagramInsights({ accounts, tz }) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {ig.length > 1 && (
-              <Select value={account.id} onChange={(e) => setAccountId(e.target.value)} className="w-52">
-                {ig.map((a) => <option key={a.id} value={a.id}>@{a.username}</option>)}
-              </Select>
-            )}
             <Segmented value={days} onChange={setDays} options={[{ value: '7', label: '7d' }, { value: '14', label: '14d' }, { value: '30', label: '30d' }]} />
             <button type="button" onClick={refresh} disabled={isFetching} className="grid size-9 place-items-center rounded-lg border bg-card text-muted-foreground transition hover:text-foreground disabled:opacity-50" aria-label="Refresh from Instagram">
               <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} />
             </button>
+            <ProfileSwitcher accounts={ig} current={account} onPick={(id) => setAccountId(String(id))} />
           </div>
         </div>
         {data?.fetchedAt && <p className="mt-3 text-xs text-muted-foreground">Live from Instagram · updated {relative(data.fetchedAt)}</p>}

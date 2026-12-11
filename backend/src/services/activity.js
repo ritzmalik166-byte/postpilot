@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { query } from '../config/db.js';
 import { logger } from '../config/logger.js';
 import { clientInfo } from '../utils/http.js';
@@ -19,10 +20,19 @@ export async function logActivity({ workspaceId = null, userId = null, category,
   }
 }
 
+/**
+ * Live notifications: every notify() also fires `ws:<workspaceId>` here, and /api/notifications/stream forwards
+ * it to open browsers. In-process only: a notification written by the separate worker shows on the next poll.
+ */
+export const notificationBus = new EventEmitter();
+notificationBus.setMaxListeners(0);
+
 export async function notify(workspaceId, { level = 'info', title, body = null, link = null }) {
   try {
-    await query('INSERT INTO notifications (workspace_id, level, title, body, link) VALUES (?, ?, ?, ?, ?)',
-      [workspaceId, level, title.slice(0, 190), body?.slice(0, 1000) ?? null, link]);
+    const row = { level, title: title.slice(0, 190), body: body?.slice(0, 1000) ?? null, link };
+    const result = await query('INSERT INTO notifications (workspace_id, level, title, body, link) VALUES (?, ?, ?, ?, ?)',
+      [workspaceId, row.level, row.title, row.body, row.link]);
+    notificationBus.emit(`ws:${workspaceId}`, { id: result?.insertId ?? null, ...row });
   } catch (err) {
     logger.error({ err: err.message }, 'Could not write notification');
   }
