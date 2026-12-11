@@ -150,7 +150,7 @@ router.get('/instagram/:id/live', requireWorkspace('viewer'), ah(async (req, res
     const comments = m.comments_count ?? 0;
     const interactions = mm.total_interactions ?? likes + comments + (mm.saved || 0) + (mm.shares || 0);
     return {
-      id: m.id, caption: m.caption ? m.caption.slice(0, 220) : '', type: m.media_product_type === 'REELS' ? 'reel' : m.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : m.media_type === 'VIDEO' ? 'video' : 'image',
+      id: m.id, caption: m.caption || '', type: m.media_product_type === 'REELS' ? 'reel' : m.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : m.media_type === 'VIDEO' ? 'video' : 'image',
       thumb: m.thumbnail_url || m.media_url, permalink: m.permalink, timestamp: m.timestamp,
       likes, comments, reach: mm.reach ?? null, views: mm.views ?? null, saved: mm.saved ?? null, shares: mm.shares ?? null,
       interactions, engagementRate: mm.reach ? interactions / mm.reach : null,
