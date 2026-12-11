@@ -1,15 +1,17 @@
 import { NextResponse } from 'next/server';
 
-// Same default as SESSION_COOKIE_NAME in the API. Set it here too if you change it there.
-const SESSION_COOKIE = process.env.SESSION_COOKIE_NAME || 'pp_sid';
-
-/** The API docs are for signed-in users: without a session cookie, go to sign in and come back afterwards. */
-export function middleware(req) {
-  if (req.cookies.get(SESSION_COOKIE)) return NextResponse.next();
-  const url = req.nextUrl.clone();
-  url.pathname = '/login';
-  url.search = `?next=${encodeURIComponent(req.nextUrl.pathname)}`;
-  return NextResponse.redirect(url);
+/**
+ * PostPilot uses no Server Actions, so any request carrying a Next-Action header
+ * is a scanner probe. Rejecting it here stops the "Server Reference ID did not
+ * match the expected format" errors from filling the logs.
+ */
+export function middleware(request) {
+  if (request.headers.has('next-action')) {
+    return new NextResponse(null, { status: 400 });
+  }
+  return NextResponse.next();
 }
 
-export const config = { matcher: ['/docs/:path*'] };
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+};
