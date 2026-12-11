@@ -48,7 +48,7 @@ export function NetworkInsights({ platform, accounts, tz }) {
     <div className="space-y-6">
       <Card className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className="relative shrink-0"><Avatar src={account.avatar_url} name={account.username} className="size-12" /><PlatformIcon platform={platform} size="sm" className="absolute -bottom-1 -right-1 size-4 rounded-full ring-2 ring-card" /></span>
+          <span className="relative shrink-0"><Avatar src={account.avatar_url} name={account.username} className="size-12" /><PlatformIcon platform={platform} size="sm" className="absolute -bottom-1 -right-1 size-[18px] rounded-[5px] bg-card p-px ring-1 ring-card" /></span>
           <div className="min-w-0">
             <p className="truncate font-display text-lg font-extrabold">{account.display_name || account.username}</p>
             <p className="text-sm text-muted-foreground">{name} · <Badge tone={account.status === 'active' ? 'success' : 'destructive'}>{account.status === 'active' ? 'Healthy' : 'Reconnect'}</Badge></p>

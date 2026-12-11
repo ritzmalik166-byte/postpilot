@@ -51,12 +51,12 @@ export default function Dashboard() {
           <p className="mt-0.5 text-sm text-muted-foreground">{accounts?.length ? `${accounts.length} connected profile${accounts.length === 1 ? '' : 's'} · ${data?.scheduledNext7Days ?? '…'} posts lined up this week` : 'Connect a profile to start planning.'}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 rounded-full border bg-card py-1 pl-3 pr-1.5 shadow-sm">
+          <div className="flex items-center gap-2 rounded-full border bg-card py-1.5 pl-3 pr-3 shadow-sm">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Your stack</span>
-            <span className="flex -space-x-1">
+            <span className="flex items-center gap-1.5">
               {STACK.map((p) => {
                 const on = p === 'gdrive' || p === 'chatgpt' || accounts?.some((a) => a.platform === p);
-                return <span key={p} title={`${STACK_NAMES[p]}${on ? '' : ' · not connected'}`}><PlatformIcon platform={p} className={cn('size-6 rounded-full bg-card ring-2 ring-card', !on && 'opacity-35 grayscale')} /></span>;
+                return <span key={p} title={`${STACK_NAMES[p]}${on ? '' : ' · not connected'}`}><PlatformIcon platform={p} className={cn('size-5', !on && 'opacity-35 grayscale')} /></span>;
               })}
             </span>
           </div>
@@ -86,7 +86,7 @@ export default function Dashboard() {
           return (
             <button key={p} type="button" role="tab" aria-selected={network === p} onClick={() => setNetwork(p)}
               className={cn('flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition', network === p ? 'bg-foreground text-background shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
-              <PlatformIcon platform={p} className={cn('size-5 rounded-full', !n && network !== p && 'opacity-50 grayscale')} />{STACK_NAMES[p]}
+              <PlatformIcon platform={p} className={cn('size-5', !n && network !== p && 'opacity-50 grayscale')} />{STACK_NAMES[p]}
               {n ? <span className={cn('rounded-full px-1.5 text-[11px] tabular-nums', network === p ? 'bg-background/20' : 'bg-muted')}>{n}</span> : <Plus className="size-3.5 opacity-60" />}
             </button>
           );
@@ -95,7 +95,7 @@ export default function Dashboard() {
 
       {network !== 'overview' && accounts && !of(network).length && (
         <Card className="flex flex-col items-center gap-3 p-10 text-center">
-          <PlatformIcon platform={network} className="size-12 rounded-full" />
+          <PlatformIcon platform={network} className="size-12" />
           <h2 className="text-lg font-bold">{STACK_NAMES[network]} is not connected yet</h2>
           <p className="max-w-md text-sm text-muted-foreground">Connect a {STACK_NAMES[network]} profile to this brand to see its numbers and posts here.</p>
           <Button asChild variant="brand"><Link href="/app/accounts">Connect {STACK_NAMES[network]}<ArrowRight /></Link></Button>
@@ -131,7 +131,7 @@ export default function Dashboard() {
           return (
             <button key={p} type="button" onClick={() => { setNetwork(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="group rounded-2xl border bg-card p-5 text-left shadow-sm transition hover:border-primary/40 hover:shadow-card">
               <div className="flex items-center gap-2.5">
-                <PlatformIcon platform={p} className={cn('size-8 rounded-full', !list.length && 'opacity-50 grayscale')} />
+                <PlatformIcon platform={p} className={cn('size-8', !list.length && 'opacity-50 grayscale')} />
                 <span className="text-sm font-semibold">{STACK_NAMES[p]}</span>
                 <ArrowRight className="ml-auto size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
               </div>
@@ -206,7 +206,7 @@ export default function Dashboard() {
           <CardContent className="space-y-3">
             {accounts?.map((a) => (
               <div key={a.id} className="flex items-center gap-3 rounded-lg p-1.5 transition hover:bg-muted/60">
-                <span className="relative"><Avatar src={a.avatar_url} name={a.username} /><PlatformIcon platform={a.platform} size="sm" className="absolute -bottom-1 -right-1 size-3.5 rounded-full ring-2 ring-card" /></span>
+                <span className="relative"><Avatar src={a.avatar_url} name={a.username} /><PlatformIcon platform={a.platform} size="sm" className="absolute -bottom-1 -right-1 size-4 rounded-[5px] bg-card p-px ring-1 ring-card" /></span>
                 <span className="flex-1 text-sm font-medium">{a.platform === 'instagram' ? '@' : ''}{a.username}</span>
                 <span className="text-xs text-muted-foreground">{compact(a.followers_count)} followers</span>
                 <Badge tone={a.status === 'active' ? 'success' : 'destructive'}>{a.status === 'active' ? 'Healthy' : 'Reconnect'}</Badge>
@@ -221,7 +221,7 @@ export default function Dashboard() {
             {ROADMAP.map((r) => (
               <div key={r.label} className="flex items-center justify-between gap-3 text-sm">
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <span className={cn('flex w-[76px] shrink-0 -space-x-1.5', r.status !== 'Live' && 'opacity-60')}>{(r.icons || []).map((ic) => <PlatformIcon key={ic} platform={ic} className="size-5 rounded-full bg-card ring-2 ring-card" />)}</span>
+                  <span className={cn('flex w-[104px] shrink-0 items-center gap-1.5', r.status !== 'Live' && 'opacity-60')}>{(r.icons || []).map((ic) => <PlatformIcon key={ic} platform={ic} className="size-5" />)}</span>
                   <span className={r.status === 'Live' ? 'font-medium' : 'text-muted-foreground'}>{r.label}</span>
                 </span>
                 <Badge tone={r.status === 'Live' ? 'success' : 'outline'}>{r.status === 'Live' ? 'Live' : `Coming · ${r.status}`}</Badge>
