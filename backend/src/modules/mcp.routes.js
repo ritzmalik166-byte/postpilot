@@ -216,7 +216,7 @@ export function mcpRouter() {
   router.post('/:key', ah(async (req, res) => {
     const key = await one(
       `SELECT k.*, w.name AS workspace_name, w.timezone FROM api_keys k JOIN workspaces w ON w.id = k.workspace_id
-        WHERE k.key_hash = ? AND k.revoked_at IS NULL AND w.suspended_at IS NULL`, [sha256(req.params.key)]);
+        WHERE k.key_hash = ? AND k.kind = 'connector' AND k.revoked_at IS NULL AND w.suspended_at IS NULL`, [sha256(req.params.key)]);
     if (!key) return res.status(401).json({ jsonrpc: '2.0', error: { code: -32001, message: 'This PostPilot connector link is invalid or was revoked.' }, id: null });
     if (!key.last_used_at || Date.now() - new Date(key.last_used_at).getTime() > 3600_000) {
       await logActivity({ workspaceId: key.workspace_id, userId: key.created_by, category: 'integration', action: 'connector.used', entityType: 'api_key', entityId: key.id, summary: `Connector "${key.name}" called from ${req.get('user-agent')?.slice(0, 60) || 'an MCP client'}`, req });

@@ -7,6 +7,7 @@ import { randomToken, sha256 } from '../utils/crypto.js';
 import { ah, parse, badRequest, notFound } from '../utils/http.js';
 import { logActivity } from '../services/activity.js';
 import { AI_CLIENTS } from '../services/aiClients.js';
+import { apiLimits, monthUsage, quotaResetsAt } from '../services/apiPlans.js';
 import { scanSource } from '../services/driveImport.service.js';
 import { getAccessToken, getDriveFolder, parseFolderId } from '../integrations/google/google.api.js';
 import { simulatedDriveFolder } from '../integrations/google/drive.simulator.js';
@@ -19,7 +20,7 @@ const connectorUrl = (key) => `${env.PUBLIC_API_URL.replace(/\/$/, '')}/mcp/${ke
 router.get('/keys', requireWorkspace('admin'), ah(async (req, res) => {
   const keys = await query(
     `SELECT k.id, k.name, k.key_prefix, k.client, k.client_name, k.connected_at, k.can_schedule, k.last_used_at, k.revoked_at, k.created_at, u.name AS created_by_name
-       FROM api_keys k LEFT JOIN users u ON u.id = k.created_by WHERE k.workspace_id = ? ORDER BY k.revoked_at IS NULL DESC, k.id DESC`,
+       FROM api_keys k LEFT JOIN users u ON u.id = k.created_by WHERE k.workspace_id = ? AND k.kind = 'connector' ORDER BY k.revoked_at IS NULL DESC, k.id DESC`,
     [req.workspace.id]);
   res.json({ keys, mcpBase: `${env.PUBLIC_API_URL.replace(/\/$/, '')}/mcp/` });
 }));
@@ -46,6 +47,35 @@ router.delete('/keys/:id', requireWorkspace('admin'), ah(async (req, res) => {
   await query('UPDATE api_keys SET revoked_at = NOW(3) WHERE id = ? AND revoked_at IS NULL', [k.id]);
   await logActivity({ workspaceId: req.workspace.id, userId: req.user.id, category: 'integration', action: 'connector.revoked', entityType: 'api_key', entityId: k.id, summary: `Revoked connector link "${k.name}"`, req });
   res.json({ ok: true });
+}));
+
+// ---- Developer API keys (public REST API at /api/v1) ---------------------------
+
+const apiBase = () => `${env.PUBLIC_API_URL.replace(/\/$/, '')}/api/v1`;
+
+router.get('/api-keys', requireWorkspace('admin'), ah(async (req, res) => {
+  const keys = await query(
+    `SELECT k.id, k.name, k.key_prefix, k.can_schedule AS can_write, k.last_used_at, k.revoked_at, k.created_at, u.name AS created_by_name,
+            (SELECT COALESCE(SUM(g.requests), 0) FROM api_usage g WHERE g.api_key_id = k.id AND g.day >= DATE_FORMAT(UTC_DATE(), '%Y-%m-01')) AS used_this_month
+       FROM api_keys k LEFT JOIN users u ON u.id = k.created_by WHERE k.workspace_id = ? AND k.kind = 'api' ORDER BY k.revoked_at IS NULL DESC, k.id DESC`,
+    [req.workspace.id]);
+  const limits = apiLimits(req.workspace.plan);
+  res.json({
+    keys: keys.map((k) => ({ ...k, can_write: Boolean(k.can_write), used_this_month: Number(k.used_this_month) })),
+    baseUrl: apiBase(), plan: req.workspace.plan,
+    usage: { used: await monthUsage(req.workspace.id), perMonth: limits.perMonth, perMinute: limits.perMinute, resetsAt: quotaResetsAt() },
+  });
+}));
+
+/** The full key is shown once. Only its hash is stored. */
+router.post('/api-keys', requireWorkspace('admin'), ah(async (req, res) => {
+  const body = parse(z.object({ name: z.string().trim().min(2).max(80), canWrite: z.boolean().default(false) }), req.body);
+  const key = `pp_api_${randomToken(30)}`;
+  const r = await query(
+    "INSERT INTO api_keys (workspace_id, created_by, name, kind, key_hash, key_prefix, can_schedule) VALUES (?, ?, ?, 'api', ?, ?, ?)",
+    [req.workspace.id, req.user.id, body.name, sha256(key), key.slice(0, 14), body.canWrite ? 1 : 0]);
+  await logActivity({ workspaceId: req.workspace.id, userId: req.user.id, category: 'integration', action: 'api_key.created', entityType: 'api_key', entityId: r.insertId, summary: `Created API key "${body.name}" (${body.canWrite ? 'read and write' : 'read only'})`, req });
+  res.status(201).json({ id: r.insertId, key, baseUrl: apiBase() });
 }));
 
 // ---- Google Drive folders -> YouTube ------------------------------------------
