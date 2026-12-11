@@ -20,6 +20,7 @@ export const POST_TYPES = {
 
 export const SOURCES = {
   chatgpt: { label: 'ChatGPT', tone: 'success' },
+  api: { label: 'API', tone: 'primary' },
   ai: { label: 'AI connector', tone: 'success' },
   drive: { label: 'Google Drive', tone: 'primary' },
 };

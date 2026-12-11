@@ -17,6 +17,7 @@ import {
 } from '@/components/ui';
 import { PlatformIcon, AI_TOOLS, aiToolName } from '@/components/brand';
 import { confirm } from '@/components/confirm';
+import { DeveloperApiCard } from '@/components/app/DeveloperApiCard';
 
 function CopyBox({ value }) {
   const [copied, setCopied] = useState(false);
@@ -432,9 +433,10 @@ function DriveCard() {
 export default function IntegrationsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Integrations" description="Bring content in from your AI tools and Google Drive." />
+      <PageHeader title="Integrations" description="Bring content in from your AI tools and Google Drive, or connect your own apps with the API." />
       <AiConnectorCard />
       <DriveCard />
+      <DeveloperApiCard />
     </div>
   );
 }
