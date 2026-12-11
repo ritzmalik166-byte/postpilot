@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ThumbsUp, MessageSquareText, Repeat2, Send, Globe2, MoreHorizontal, X } from 'lucide-react';
+import { ThumbsUp, MessageSquareText, Repeat2, Send, Globe2, MoreHorizontal, X, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
 import { Avatar } from '@/components/ui';
 import { MediaView } from './bits';
 
@@ -45,8 +45,40 @@ function MediaGrid({ media }) {
   );
 }
 
+/** LinkedIn's document viewer: title bar, one slide at a time in the shape of the first image, arrows and a page count. */
+function DocumentCarousel({ media, title }) {
+  const [at, setAt] = useState(0);
+  const i = Math.min(at, media.length - 1);
+  const first = media[0];
+  const ratio = first.width && first.height ? first.width / first.height : 1;
+  const Arrow = ({ dir, Icon }) => (
+    <button type="button" onClick={() => setAt(i + dir)} aria-label={dir < 0 ? 'Previous slide' : 'Next slide'}
+      className={`absolute top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white transition hover:bg-black/80 ${dir < 0 ? 'left-2' : 'right-2'}`}>
+      <Icon className="size-5" />
+    </button>
+  );
+  return (
+    <div className="border-y border-black/10 dark:border-white/10">
+      <div className="flex items-center justify-between gap-3 bg-[#38434f] px-3 py-2 text-xs text-white">
+        <span className="truncate font-semibold">{title}</span>
+        <span className="shrink-0 text-white/80">{media.length} pages</span>
+      </div>
+      <div className="relative w-full bg-white" style={{ aspectRatio: ratio }}>
+        <MediaView item={media[i]} className="absolute inset-0 size-full !object-contain" />
+        {i > 0 && <Arrow dir={-1} Icon={ChevronLeft} />}
+        {i < media.length - 1 && <Arrow dir={1} Icon={ChevronRight} />}
+      </div>
+      <div className="flex items-center gap-3 bg-[#38434f] px-3 py-2 text-xs text-white">
+        <span className="shrink-0 tabular-nums">{i + 1} / {media.length}</span>
+        <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/25"><span className="block h-full rounded-full bg-white transition-all" style={{ width: `${((i + 1) / media.length) * 100}%` }} /></span>
+        <Maximize2 className="size-3.5 shrink-0" />
+      </div>
+    </div>
+  );
+}
+
 /** LinkedIn feed post preview: same header, "…more" fold, photo layouts and action bar as the real feed. */
-export function LinkedInPreview({ account, media = [], caption }) {
+export function LinkedInPreview({ account, media = [], caption, asDocument = false, title = '' }) {
   const [expanded, setExpanded] = useState(false);
   const person = account?.account_type === 'PERSON';
   const name = account?.display_name || account?.username || 'Your Page';
@@ -86,7 +118,9 @@ export function LinkedInPreview({ account, media = [], caption }) {
         ) : <p className={SOFT}>Your post text</p>}
       </div>
 
-      <MediaGrid media={media} />
+      {asDocument && media.length > 1
+        ? <DocumentCarousel media={media} title={title.trim() || text.split('\n')[0].slice(0, 100) || 'Carousel'} />
+        : <MediaGrid media={media} />}
 
       {/* Reactions summary, as a fresh post shows it */}
       <div className={`mx-4 flex items-center justify-between border-b border-black/10 py-2 text-xs dark:border-white/10 ${SOFT}`}>

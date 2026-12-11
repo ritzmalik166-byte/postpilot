@@ -1,5 +1,6 @@
 import * as L from './linkedin.api.js';
 import { LinkedInError } from './linkedin.api.js';
+import { imagesToPdf } from '../../utils/imagesToPdf.js';
 
 export const LI_TEXT_LIMIT = 3000;
 export const LI_MAX_IMAGES = 10; // PostPilot attaches at most 10 media to a post
@@ -7,8 +8,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * LinkedIn rules. "feed" = text only, one image or one video. "carousel" = 2+ images (multi-image post).
+ * With options.linkedinDocument the images are joined into a PDF and posted as a document: the swipeable carousel.
  */
-function validate({ postType, caption = '', media = [] }) {
+function validate({ postType, caption = '', media = [], options = null }) {
   const errors = [];
   const videos = media.filter((m) => m.kind === 'video');
   if (!['feed', 'carousel'].includes(postType)) errors.push('LinkedIn takes a normal post: text, images or one video.');
@@ -16,6 +18,7 @@ function validate({ postType, caption = '', media = [] }) {
   if (caption.length > LI_TEXT_LIMIT) errors.push(`LinkedIn posts can be at most ${LI_TEXT_LIMIT} characters.`);
   if (videos.length && media.length > 1) errors.push('A LinkedIn post takes one video on its own, or images only.');
   if (postType === 'carousel' && (media.length < 2 || videos.length)) errors.push('A multi-image post takes 2 or more images.');
+  if (options?.linkedinDocument && (media.length < 2 || videos.length)) errors.push('A swipeable carousel takes 2 or more images, and no video.');
   if (media.length > LI_MAX_IMAGES) errors.push(`At most ${LI_MAX_IMAGES} images.`);
   for (const m of media) {
     if (m.kind === 'image' && !/^image\/(jpeg|png|gif)$/.test(m.mime_type || '')) errors.push(`${m.original_name}: LinkedIn takes JPG, PNG or GIF images.`);
@@ -36,12 +39,26 @@ async function waitForVideo(token, videoUrn, step) {
   throw new LinkedInError('LinkedIn is still processing the video. Will try again shortly.', { retryable: true });
 }
 
+/** Wait until LinkedIn has turned the PDF into slides (usually a few seconds). A status read that fails is not fatal. */
+async function waitForDocument(token, documentUrn) {
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    let status = null;
+    try { status = await L.documentStatus(token, documentUrn); } catch { return; }
+    if (status === 'AVAILABLE') return;
+    if (status === 'PROCESSING_FAILED') throw new LinkedInError('LinkedIn could not process the carousel PDF.', { retryable: false });
+    await sleep(3000);
+  }
+  throw new LinkedInError('LinkedIn is still processing the carousel. Will try again shortly.', { retryable: true });
+}
+
 async function publish({ account, post, target, media, step, saveContainer }) {
   const text = target.caption_override ?? post.caption ?? '';
   const author = L.authorUrn(account.external_id);
+  const options = typeof post.options === 'string' ? JSON.parse(post.options) : post.options;
 
   if (account.is_simulated) {
-    if (media.length) await step('linkedin_upload', async () => { await sleep(400); return { message: `Simulated upload of ${media.length} file(s)` }; });
+    if (media.length) await step('linkedin_upload', async () => { await sleep(400); return { message: options?.linkedinDocument && media.length > 1 ? `Simulated carousel PDF of ${media.length} slides` : `Simulated upload of ${media.length} file(s)` }; });
     await step('linkedin_post', async () => { await sleep(300); return { message: 'Simulated post created', data: { author, text: L.toCommentary(text) } }; });
     if (/#fail\b/i.test(text)) throw new LinkedInError('Simulated failure (text contains #fail)', { httpStatus: 400, retryable: target.attempts < 2 });
     const urn = `urn:li:share:sim${Date.now()}`;
@@ -51,6 +68,7 @@ async function publish({ account, post, target, media, step, saveContainer }) {
   const token = await L.getAccessToken(account);
   let content = null;
   const video = media.find((m) => m.kind === 'video');
+  const asDocument = Boolean(options?.linkedinDocument) && !video && media.length > 1;
 
   if (video) {
     // A video uploaded on an earlier attempt is reused, so a retry does not upload it again.
@@ -65,6 +83,22 @@ async function publish({ account, post, target, media, step, saveContainer }) {
     }
     await waitForVideo(token, videoUrn, step);
     content = { media: { id: videoUrn, title: (post.title || text.split('\n')[0] || 'Video').slice(0, 200) } };
+  } else if (asDocument) {
+    // A PDF uploaded on an earlier attempt is reused, so a retry does not upload it again.
+    let documentUrn = String(target.container_id || '').startsWith('urn:li:document:') ? target.container_id : null;
+    if (!documentUrn) {
+      const up = await step('linkedin_document_upload', async () => {
+        const images = [];
+        for (const m of media) images.push(await L.readBytes(m.url));
+        const pdf = await imagesToPdf(images);
+        const document = await L.uploadDocument(token, author, pdf);
+        return { message: `Carousel PDF uploaded: ${media.length} slides, ${(pdf.length / 1e6).toFixed(1)} MB`, data: { document }, document };
+      });
+      documentUrn = up.document;
+      await saveContainer(documentUrn);
+    }
+    await waitForDocument(token, documentUrn);
+    content = { media: { id: documentUrn, title: (post.title || text.split('\n')[0] || 'Carousel').trim().slice(0, 100) || 'Carousel' } };
   } else if (media.length) {
     const ids = [];
     for (const [i, m] of media.entries()) {
