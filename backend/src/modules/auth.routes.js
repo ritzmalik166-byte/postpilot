@@ -43,7 +43,7 @@ async function startSession(req, res, userId) {
 
 export function listWorkspaces(userId) {
   return query(
-    `SELECT w.id, w.name, w.timezone, w.plan, w.suspended_at, m.role,
+    `SELECT w.id, w.name, w.logo_url, w.timezone, w.plan, w.suspended_at, m.role,
             (SELECT COUNT(*) FROM social_accounts a WHERE a.workspace_id = w.id AND a.status <> 'revoked') AS accounts_count
        FROM workspaces w JOIN workspace_members m ON m.workspace_id = w.id
       WHERE m.user_id = ? ORDER BY w.created_at`,
