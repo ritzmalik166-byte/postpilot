@@ -148,7 +148,9 @@ export async function finalizePost(postId) {
   );
   if (!res.affectedRows) return;
 
-  const post = await one('SELECT workspace_id, title, caption FROM posts WHERE id = ?', [postId]);
+  const post = await one('SELECT p.workspace_id, p.title, p.caption, p.source, p.label, u.name AS author FROM posts p LEFT JOIN users u ON u.id = p.created_by WHERE p.id = ?', [postId]);
+  const viaAi = post.source === 'chatgpt' || post.source === 'ai';
+  const tool = post.label || (post.source === 'chatgpt' ? 'ChatGPT' : 'an AI tool');
   const snippet = (post.title || post.caption || '').slice(0, 60) || `Post #${postId}`;
   await logActivity({
     workspaceId: post.workspace_id, category: 'post', action: `post.${status}`, entityType: 'post', entityId: postId,
@@ -156,8 +158,8 @@ export async function finalizePost(postId) {
     meta: { published, failed },
   });
   if (status !== 'published') {
-    await notify(post.workspace_id, { level: 'error', title: status === 'failed' ? 'A post failed to publish' : 'A post was only partly published', body: snippet, link: `/app/posts?open=${postId}` });
+    await notify(post.workspace_id, { level: 'error', title: `${viaAi ? `${post.author || 'Someone'}'s post from ${tool}` : 'A post'} ${status === 'failed' ? 'failed to publish' : 'was only partly published'}`, body: snippet, link: `/app/posts?open=${postId}` });
   } else {
-    await notify(post.workspace_id, { level: 'success', title: 'Post published', body: snippet, link: `/app/posts?open=${postId}` });
+    await notify(post.workspace_id, { level: 'success', title: viaAi ? `Published: ${post.author || 'Someone'}'s post from ${tool}` : 'Post published', body: snippet, link: `/app/posts?open=${postId}` });
   }
 }
