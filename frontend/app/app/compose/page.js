@@ -359,9 +359,9 @@ function Composer() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Preview</h2>
             {accountIds.length > 1 && (
-              <select value={previewAcc?.id} onChange={(e) => setPreviewAccount(Number(e.target.value))} className="rounded-md border bg-card px-2 py-1 text-xs">
+              <Select value={previewAcc?.id} onChange={(e) => setPreviewAccount(Number(e.target.value))} className="h-8 w-44 text-xs" aria-label="Preview profile">
                 {active.filter((a) => accountIds.includes(a.id)).map((a) => <option key={a.id} value={a.id}>{a.display_name || a.username}</option>)}
-              </select>
+              </Select>
             )}
           </div>
           <div className="rounded-2xl bg-muted/50 p-6">
