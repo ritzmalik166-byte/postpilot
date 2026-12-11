@@ -7,7 +7,8 @@ import { randomToken, sha256 } from '../utils/crypto.js';
 import { ah, parse, badRequest, notFound } from '../utils/http.js';
 import { logActivity } from '../services/activity.js';
 import { AI_CLIENTS } from '../services/aiClients.js';
-import { apiLimits, monthUsage, quotaResetsAt } from '../services/apiPlans.js';
+import { apiLimits, hasApiAccess, monthUsage, quotaResetsAt } from '../services/apiPlans.js';
+import { forbidden } from '../utils/http.js';
 import { scanSource } from '../services/driveImport.service.js';
 import { getAccessToken, getDriveFolder, parseFolderId } from '../integrations/google/google.api.js';
 import { simulatedDriveFolder } from '../integrations/google/drive.simulator.js';
@@ -62,7 +63,7 @@ router.get('/api-keys', requireWorkspace('admin'), ah(async (req, res) => {
   const limits = apiLimits(req.workspace.plan);
   res.json({
     keys: keys.map((k) => ({ ...k, can_write: Boolean(k.can_write), used_this_month: Number(k.used_this_month) })),
-    baseUrl: apiBase(), plan: req.workspace.plan,
+    baseUrl: apiBase(), plan: req.workspace.plan, hasAccess: hasApiAccess(req.workspace.plan),
     usage: { used: await monthUsage(req.workspace.id), perMonth: limits.perMonth, perMinute: limits.perMinute, resetsAt: quotaResetsAt() },
   });
 }));
@@ -70,6 +71,7 @@ router.get('/api-keys', requireWorkspace('admin'), ah(async (req, res) => {
 /** The full key is shown once. Only its hash is stored. */
 router.post('/api-keys', requireWorkspace('admin'), ah(async (req, res) => {
   const body = parse(z.object({ name: z.string().trim().min(2).max(80), canWrite: z.boolean().default(false) }), req.body);
+  if (!hasApiAccess(req.workspace.plan)) throw forbidden('The Developer API comes with a paid plan. Upgrade under Plans & billing to create API keys.');
   const key = `pp_api_${randomToken(30)}`;
   const r = await query(
     "INSERT INTO api_keys (workspace_id, created_by, name, kind, key_hash, key_prefix, can_schedule) VALUES (?, ?, ?, 'api', ?, ?, ?)",

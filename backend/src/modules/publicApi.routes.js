@@ -6,7 +6,7 @@ import { sha256 } from '../utils/crypto.js';
 import { ah, HttpError } from '../utils/http.js';
 import { createPost, getPost, hydrate } from '../services/posts.service.js';
 import { importFromUrl } from '../services/media.service.js';
-import { apiLimits, monthUsage, recordRequest, quotaResetsAt } from '../services/apiPlans.js';
+import { apiLimits, hasApiAccess, monthUsage, recordRequest, quotaResetsAt } from '../services/apiPlans.js';
 
 /**
  * Public REST API, version 1. Mounted at /api/v1.
@@ -37,11 +37,14 @@ const authenticate = ah(async (req, res, next) => {
   const m = /^Bearer\s+(\S+)$/i.exec(req.get('authorization') || '');
   if (!m) throw new ApiError(401, 'missing_key', 'Send your API key in the Authorization header: "Authorization: Bearer <key>".');
   const key = await one(
-    `SELECT k.id, k.name, k.workspace_id, k.created_by, k.can_schedule, w.name AS workspace_name, w.timezone, w.plan, w.suspended_at
+    `SELECT k.id, k.name, k.workspace_id, k.created_by, k.can_schedule, w.name AS workspace_name, w.timezone, w.suspended_at,
+            IF(w.plan_until IS NOT NULL AND w.plan_until < NOW(3), 'free', w.plan) AS plan
        FROM api_keys k JOIN workspaces w ON w.id = k.workspace_id
       WHERE k.key_hash = ? AND k.kind = 'api' AND k.revoked_at IS NULL`, [sha256(m[1])]);
   if (!key) throw new ApiError(401, 'invalid_key', 'This API key is not valid or was revoked.');
   if (key.suspended_at) throw new ApiError(403, 'workspace_suspended', 'This workspace is suspended.');
+
+  if (!hasApiAccess(key.plan)) throw new ApiError(402, 'plan_required', 'The API needs a paid plan. This workspace is on the Free plan, or its paid period has ended. Upgrade under Plans & billing in PostPilot.');
 
   const limits = apiLimits(key.plan);
   const now = Date.now();

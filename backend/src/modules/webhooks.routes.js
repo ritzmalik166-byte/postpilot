@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { handleWebhook } from '../services/inbox.service.js';
+import { handleRazorpayWebhook } from '../services/billing.service.js';
 
 const router = Router();
 
@@ -14,6 +15,17 @@ router.get('/meta', (req, res) => {
     && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(env.META_WEBHOOK_VERIFY_TOKEN));
   if (!ok) return res.sendStatus(403);
   return res.type('text/plain').send(String(req.query['hub.challenge'] || ''));
+});
+
+/** Razorpay payment events. Signed with the webhook secret; applies a paid plan even if the buyer's browser closed early. */
+router.post('/razorpay', async (req, res) => {
+  try {
+    const ok = await handleRazorpayWebhook(req.rawBody ? req.rawBody.toString('utf8') : '', req.get('x-razorpay-signature'), req.body);
+    return res.sendStatus(ok ? 200 : 401);
+  } catch (err) {
+    logger.error({ err: err.message }, 'Razorpay webhook failed');
+    return res.sendStatus(500);
+  }
 });
 
 /** X-Hub-Signature-256 = "sha256=" + HMAC of the raw body with the app secret. */

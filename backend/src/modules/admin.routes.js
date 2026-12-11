@@ -227,7 +227,7 @@ router.patch('/workspaces/:id', ah(async (req, res) => {
   const ws = await one('SELECT * FROM workspaces WHERE id = ?', [req.params.id]);
   if (!ws) throw notFound('Workspace not found');
   const sets = []; const vals = [];
-  if (body.plan) { sets.push('plan = ?'); vals.push(body.plan); }
+  if (body.plan) { sets.push('plan = ?', 'plan_until = NULL'); vals.push(body.plan); } // set by hand: no end date
   if (body.name) { sets.push('name = ?'); vals.push(body.name); }
   if (body.suspended !== undefined) sets.push(body.suspended ? 'suspended_at = COALESCE(suspended_at, NOW(3))' : 'suspended_at = NULL');
   if (!sets.length) throw badRequest('Nothing to change');

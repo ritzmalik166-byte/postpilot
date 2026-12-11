@@ -5,13 +5,14 @@ import { query, one } from '../config/db.js';
  * perMinute: burst limit per key. perMonth: total requests per workspace per calendar month (UTC).
  */
 export const API_LIMITS = {
-  free: { perMinute: 30, perMonth: 1_000 },
+  free: { perMinute: 0, perMonth: 0 }, // no API access: it comes with a paid plan
   starter: { perMinute: 60, perMonth: 10_000 },
   pro: { perMinute: 120, perMonth: 50_000 },
   agency: { perMinute: 300, perMonth: 250_000 },
   enterprise: { perMinute: 600, perMonth: 1_000_000 },
 };
 export const apiLimits = (plan) => API_LIMITS[plan] || API_LIMITS.free;
+export const hasApiAccess = (plan) => apiLimits(plan).perMonth > 0;
 
 /** Requests this workspace has made this calendar month (UTC), across all its API keys. */
 export async function monthUsage(workspaceId) {

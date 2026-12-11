@@ -18,6 +18,7 @@ import logRoutes from './modules/logs.routes.js';
 import analyticsRoutes from './modules/analytics.routes.js';
 import notificationRoutes from './modules/notifications.routes.js';
 import { publicApiRouter } from './modules/publicApi.routes.js';
+import billingRoutes from './modules/billing.routes.js';
 import integrationRoutes from './modules/integrations.routes.js';
 import { mcpRouter } from './modules/mcp.routes.js';
 import adminRoutes from './modules/admin.routes.js';
@@ -56,6 +57,7 @@ export function createApp() {
   // Public REST API for developers. Authenticated by an API key, not the session cookie.
   app.use('/api/v1', publicApiRouter());
 
+  app.use('/api/billing', billingRoutes); // /plans is public; the rest checks the session itself
   app.use('/api/auth', authRoutes);
   app.use('/api/workspaces', requireAuth, workspaceRoutes);
   app.use(['/api/platforms', '/api/accounts'], requireAuth);
