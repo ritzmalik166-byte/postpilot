@@ -3,17 +3,18 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, CalendarClock, CheckCircle2, Eye, AlertTriangle, PenSquare, ArrowRight, Link2, Rocket, LayoutGrid, Plus } from 'lucide-react';
+import { CalendarDays, PenSquare, ArrowRight, Link2, Rocket, LayoutGrid, Plus } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession, useAccounts } from '@/lib/session';
 import { fmtDateTime, relative } from '@/lib/time';
-import { compact, cn } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@/components/ui';
 import { PlatformIcon } from '@/components/brand';
 import { NetworkInsights } from '@/components/app/NetworkInsights';
 import { Thumb, Countdown } from '@/components/app/bits';
 import { PostDetail } from '@/components/app/PostDetail';
 import { InstagramInsights } from '@/components/app/InstagramInsights';
+import { DashboardCharts } from '@/components/app/DashboardCharts';
 
 const ROADMAP = [
   { label: 'Instagram scheduling, timer, logs', status: 'Live', icons: ['instagram'] },
@@ -36,6 +37,8 @@ export default function Dashboard() {
   const tz = workspace.timezone;
   const [openId, setOpenId] = useState(null);
   const [network, setNetwork] = useState('overview');
+  const [focusId, setFocusId] = useState(null);
+  const open = (platform, id) => { setFocusId(id); setNetwork(platform); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const { data, isLoading } = useQuery({ queryKey: ['overview', workspace.id], queryFn: () => api('/analytics/overview'), refetchInterval: 20_000 });
   const { data: accounts } = useAccounts();
   const hour = Number(new Intl.DateTimeFormat('en', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(new Date()));
@@ -101,55 +104,11 @@ export default function Dashboard() {
           <Button asChild variant="brand"><Link href="/app/accounts">Connect {STACK_NAMES[network]}<ArrowRight /></Link></Button>
         </Card>
       )}
-      {network === 'instagram' && of('instagram').length > 0 && <InstagramInsights accounts={accounts} tz={tz} />}
-      {network !== 'overview' && network !== 'instagram' && of(network).length > 0 && <NetworkInsights key={network} platform={network} accounts={accounts} tz={tz} />}
+      {network === 'instagram' && of('instagram').length > 0 && <InstagramInsights key={focusId} initialAccountId={focusId} accounts={accounts} tz={tz} />}
+      {network !== 'overview' && network !== 'instagram' && of(network).length > 0 && <NetworkInsights key={`${network}-${focusId}`} initialAccountId={focusId} platform={network} accounts={accounts} tz={tz} />}
 
       {network === 'overview' && (<>
-      <Card className="grid grid-cols-2 divide-border overflow-hidden p-0 xl:grid-cols-4 xl:divide-x [&>*]:border-border max-xl:[&>*:nth-child(odd)]:border-r max-xl:[&>*:nth-child(-n+2)]:border-b">
-        {[
-          { href: '/app/posts', icon: CalendarClock, tone: 'text-violet-600 bg-violet-500/10', bar: 'bg-violet-500', label: 'Scheduled', period: 'Next 7 days', value: data?.scheduledNext7Days, hint: 'Posts waiting on the timer' },
-          { href: '/app/posts?status=published,partially_published', icon: CheckCircle2, tone: 'text-emerald-600 bg-emerald-500/10', bar: 'bg-emerald-500', label: 'Published', period: 'Last 30 days', value: data?.publishedLast30Days, hint: 'Across every profile' },
-          { href: '/app/analytics', icon: Eye, tone: 'text-sky-600 bg-sky-500/10', bar: 'bg-sky-500', label: 'Reach', period: 'Last 30 days', value: data ? compact(data.reachLast30Days) : null, hint: 'Accounts reached by your posts' },
-          { href: '/app/posts?status=failed', icon: AlertTriangle, tone: data?.failedLast7Days ? 'text-rose-600 bg-rose-500/10' : 'text-slate-500 bg-slate-500/10', bar: data?.failedLast7Days ? 'bg-rose-500' : 'bg-slate-300', label: 'Failed', period: 'Last 7 days', value: data?.failedLast7Days, hint: data?.failedLast7Days ? 'Open to see why and retry' : 'Everything went out' },
-        ].map((k) => (
-          <Link key={k.label} href={k.href} className="group relative p-5 transition hover:bg-muted/40">
-            <span className={cn('absolute inset-x-0 top-0 h-0.5 opacity-0 transition group-hover:opacity-100', k.bar)} />
-            <div className="flex items-center gap-2.5">
-              <span className={cn('grid size-8 place-items-center rounded-lg [&_svg]:size-4', k.tone)}><k.icon /></span>
-              <span className="text-sm font-semibold">{k.label}</span>
-              <span className="ml-auto text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{k.period}</span>
-            </div>
-            {isLoading ? <Skeleton className="mt-4 h-9 w-20" /> : <div className="mt-3 font-display text-4xl font-extrabold tabular-nums leading-none">{k.value ?? 0}</div>}
-            <p className="mt-2 text-xs text-muted-foreground">{k.hint}</p>
-          </Link>
-        ))}
-      </Card>
-
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        {NETWORKS.map((p) => {
-          const list = of(p);
-          return (
-            <button key={p} type="button" onClick={() => { setNetwork(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="group rounded-2xl border bg-card p-5 text-left shadow-sm transition hover:border-primary/40 hover:shadow-card">
-              <div className="flex items-center gap-2.5">
-                <PlatformIcon platform={p} className={cn('size-8', !list.length && 'opacity-50 grayscale')} />
-                <span className="text-sm font-semibold">{STACK_NAMES[p]}</span>
-                <ArrowRight className="ml-auto size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
-              </div>
-              {list.length ? (
-                <>
-                  <div className="mt-3 font-display text-3xl font-extrabold tabular-nums leading-none">{compact(list.reduce((s, a) => s + (a.followers_count || 0), 0))}</div>
-                  <p className="mt-2 text-xs text-muted-foreground">{p === 'youtube' ? 'subscribers' : 'followers'} · {list.length} profile{list.length === 1 ? '' : 's'}</p>
-                </>
-              ) : (
-                <>
-                  <div className="mt-3 text-sm font-semibold text-muted-foreground">Not connected</div>
-                  <p className="mt-2 text-xs text-primary">Connect to see its numbers</p>
-                </>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <DashboardCharts accounts={accounts || []} counts={data?.counts} workspaceId={workspace.id} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
@@ -202,15 +161,18 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader className="flex-row items-center justify-between"><CardTitle>Connected profiles</CardTitle><Link href="/app/accounts" className="text-sm font-semibold text-primary hover:underline">Manage</Link></CardHeader>
-          <CardContent className="space-y-3">
+          <CardHeader className="flex-row items-center justify-between">
+            <div><CardTitle>Profile insights</CardTitle><p className="mt-0.5 text-xs text-muted-foreground">Followers, reach and posts for one profile</p></div>
+            <Link href="/app/accounts" className="text-sm font-semibold text-primary hover:underline">Manage</Link>
+          </CardHeader>
+          <CardContent className="space-y-1">
             {accounts?.map((a) => (
-              <div key={a.id} className="flex items-center gap-3 rounded-lg p-1.5 transition hover:bg-muted/60">
+              <button key={a.id} type="button" onClick={() => open(a.platform, a.id)} className="group flex w-full items-center gap-3 rounded-lg p-1.5 text-left transition hover:bg-muted/60">
                 <span className="relative"><Avatar src={a.avatar_url} name={a.username} /><PlatformIcon platform={a.platform} size="sm" className="absolute -bottom-1 -right-1 size-4 rounded-[5px] bg-card p-px ring-1 ring-card" /></span>
-                <span className="flex-1 text-sm font-medium">{a.platform === 'instagram' ? '@' : ''}{a.username}</span>
-                <span className="text-xs text-muted-foreground">{compact(a.followers_count)} followers</span>
-                <Badge tone={a.status === 'active' ? 'success' : 'destructive'}>{a.status === 'active' ? 'Healthy' : 'Reconnect'}</Badge>
-              </div>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{a.platform === 'instagram' ? `@${a.username}` : a.display_name || a.username}</span>
+                {a.status !== 'active' && <Badge tone="destructive">Reconnect</Badge>}
+                <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground transition group-hover:text-primary">View insights<ArrowRight className="size-3.5" /></span>
+              </button>
             ))}
             {accounts && !accounts.length && <p className="text-sm text-muted-foreground">No accounts connected.</p>}
           </CardContent>

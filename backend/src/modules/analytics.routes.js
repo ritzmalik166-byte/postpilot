@@ -44,6 +44,43 @@ router.get('/overview', requireWorkspace('viewer'), ah(async (req, res) => {
   });
 }));
 
+/**
+ * Chart data for the dashboard: what PostPilot published in the period, grouped by day (in the workspace's
+ * time zone), by network and by format, with the engagement those posts collected.
+ */
+router.get('/dashboard', requireWorkspace('viewer'), ah(async (req, res) => {
+  const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 1), 90);
+  const tz = req.workspace.timezone || 'UTC';
+  const rows = await query(
+    `SELECT t.published_at, t.metrics, p.post_type, a.platform
+       FROM post_targets t JOIN posts p ON p.id = t.post_id JOIN social_accounts a ON a.id = t.social_account_id
+      WHERE p.workspace_id = ? AND t.status = 'published' AND t.published_at > NOW(3) - INTERVAL ? DAY`, [req.workspace.id, days]);
+
+  const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const daily = new Map();
+  for (let i = days - 1; i >= 0; i -= 1) daily.set(dayOf.format(new Date(Date.now() - i * 86_400_000)), {});
+  const byPlatform = {};
+  const byType = {};
+  for (const r of rows) {
+    const m = parseMetrics(r.metrics);
+    const day = daily.get(dayOf.format(new Date(r.published_at)));
+    if (day) day[r.platform] = (day[r.platform] || 0) + 1;
+    const p = (byPlatform[r.platform] ||= { platform: r.platform, posts: 0, reach: 0, likes: 0, comments: 0, saved: 0, shares: 0 });
+    p.posts += 1;
+    p.reach += m.reach || m.views || 0;
+    for (const k of ['likes', 'comments', 'saved', 'shares']) p[k] += m[k] || 0;
+    const t = (byType[r.post_type] ||= { type: r.post_type, posts: 0, engagement: 0 });
+    t.posts += 1;
+    t.engagement += engagement(m);
+  }
+  res.json({
+    days,
+    published: [...daily.entries()].map(([date, counts]) => ({ date, ...counts })),
+    byPlatform: Object.values(byPlatform),
+    byType: Object.values(byType),
+  });
+}));
+
 /** Followers over time + per-post performance for one account. */
 router.get('/accounts/:id', requireWorkspace('viewer'), ah(async (req, res) => {
   const days = Math.min(parseInt(req.query.days, 10) || 30, 365);

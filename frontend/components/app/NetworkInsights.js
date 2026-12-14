@@ -19,9 +19,9 @@ const COLOR = { facebook: '#1877F2', youtube: '#FF0000', linkedin: '#0A66C2' };
 const RANGES = [{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }];
 
 /** One network's page on the dashboard (Facebook, YouTube, LinkedIn): pick a profile, see its numbers and the posts PostPilot published there. */
-export function NetworkInsights({ platform, accounts, tz }) {
+export function NetworkInsights({ platform, accounts, tz, initialAccountId = null }) {
   const list = accounts.filter((a) => a.platform === platform);
-  const [accountId, setAccountId] = useState(null);
+  const [accountId, setAccountId] = useState(initialAccountId);
   const [days, setDays] = useState('30');
   const [openId, setOpenId] = useState(null);
   const account = list.find((a) => a.id === accountId) || list[0];

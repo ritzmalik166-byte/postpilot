@@ -230,9 +230,9 @@ function ProfileSwitcher({ accounts, current, onPick }) {
 }
 
 /** Live Instagram insights for one connected profile: totals, daily reach and every recent post with its numbers. */
-export function InstagramInsights({ accounts, tz }) {
+export function InstagramInsights({ accounts, tz, initialAccountId }) {
   const ig = accounts.filter((a) => a.platform === 'instagram');
-  const [accountId, setAccountId] = useState('');
+  const [accountId, setAccountId] = useState(String(initialAccountId || ''));
   const [days, setDays] = useState('30');
   const [sort, setSort] = useState('recent');
   const [viewing, setViewing] = useState(null);
