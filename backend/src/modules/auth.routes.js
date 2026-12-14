@@ -6,7 +6,7 @@ import { env, adminEmails, isReviewLogin } from '../config/env.js';
 import { query, one, transaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { randomToken, sha256 } from '../utils/crypto.js';
-import { ah, parse, conflict, unauthorized, clientInfo } from '../utils/http.js';
+import { ah, parse, badRequest, conflict, unauthorized, clientInfo } from '../utils/http.js';
 import { logActivity } from '../services/activity.js';
 import { startChallenge, startFixedChallenge, findChallenge, setPhoneAndSend, resend, verifyCode, normalizePhone } from '../services/otp.service.js';
 
@@ -129,6 +129,8 @@ router.post('/otp/resend', otpLimiter, ah(async (req, res) => {
 
 router.post('/otp/verify', otpLimiter, ah(async (req, res) => {
   const body = parse(z.object({ challenge: z.string().min(10), code: z.string().trim().regex(/^\d{4,8}$/, 'Enter the code from the SMS') }), req.body);
+  // Profile changes (change_phone / change_email) are confirmed under /profile, never here: this route signs a user in.
+  if (!['signup', 'login', 'add_phone'].includes((await findChallenge(body.challenge)).purpose)) throw badRequest('Enter this code on your profile page.');
   const ch = await verifyCode(body.challenge, body.code);
 
   let userId;
