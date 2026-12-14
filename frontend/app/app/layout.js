@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard, PenSquare, CalendarDays, ListChecks, LayoutGrid, Images, BarChart3, Link2, ScrollText, Settings,
   Bell, Moon, Sun, LogOut, ChevronsUpDown, Plus, Check, Menu, X, Loader2, Plug, ShieldCheck, Ban, Search,
-  PanelLeftClose, PanelLeftOpen, ChevronRight, CalendarClock, UserRound, MessagesSquare, Megaphone, CreditCard, Braces, SlidersHorizontal,
+  PanelLeftClose, PanelLeftOpen, ChevronRight, ArrowLeft, CalendarClock, UserRound, MessagesSquare, Megaphone, CreditCard, Braces, SlidersHorizontal,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, getWorkspaceId, setWorkspaceId } from '@/lib/api';
@@ -94,7 +94,7 @@ function Notifications({ workspaceId }) {
           <span className="text-sm font-bold">Notifications</span>
           {data?.unread > 0 && <span className="text-xs font-medium text-primary">{data.unread} new</span>}
         </div>
-        <div className="max-h-[420px] overflow-y-auto scrollbar-thin">
+        <div className="max-h-[420px] overflow-y-auto overscroll-contain scrollbar-thin">
           {data?.notifications?.length ? data.notifications.map((n) => (
             <Link key={n.id} href={n.link || '#'} className={cn('flex gap-3 border-b px-4 py-3 text-sm last:border-0 hover:bg-muted/60', !n.read_at && 'bg-accent/50')}>
               <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', tone[n.level])} />
@@ -158,7 +158,7 @@ function BrandSwitcher({ workspaces, workspace, onSwitch, collapsed }) {
           </div>
         </div>
         <DropdownMenuLabel className="pt-2">Brands ({workspaces.length})</DropdownMenuLabel>
-        <div className="max-h-72 overflow-y-auto px-1 pb-1 scrollbar-thin">
+        <div className="max-h-72 overflow-y-auto overscroll-contain px-1 pb-1 scrollbar-thin">
           {list.map((w) => (
             <DropdownMenuItem key={w.id} onSelect={() => onSwitch(w.id)} className={cn(w.id === workspace.id && 'bg-accent')}>
               <BrandAvatar brand={w} className="size-7 rounded-md text-[10px]" />
@@ -242,6 +242,13 @@ function ChannelNav({ workspace, pathname, collapsed }) {
   );
 }
 
+/** Back to the previous page; falls back to the dashboard when the page was opened directly. */
+function BackButton() {
+  const router = useRouter();
+  const back = () => (window.history.length > 1 ? router.back() : router.push('/app'));
+  return <Button variant="outline" size="sm" className="shrink-0" onClick={back}><ArrowLeft /><span className="hidden sm:inline">Back</span></Button>;
+}
+
 function NavItem({ item, pathname, collapsed }) {
   const active = isActive(item.href, pathname);
   return (
@@ -274,7 +281,7 @@ function Sidebar({ ctx, workspace, pathname, collapsed, setCollapsed, mobile }) 
         )}
       </div>
 
-      <nav className={cn('flex-1 space-y-0.5 overflow-y-auto pb-4 scrollbar-thin', collapsed ? 'px-2' : 'px-3')}>
+      <nav className={cn('flex-1 space-y-0.5 overflow-y-auto overscroll-contain pb-4 scrollbar-thin', collapsed ? 'px-2' : 'px-3')}>
         <div className="pt-1" />
         {NAV_TOP.map((item) => <NavItem key={item.href} item={item} pathname={pathname} collapsed={collapsed} />)}
         <Suspense fallback={null}><ChannelNav workspace={workspace} pathname={pathname} collapsed={collapsed} /></Suspense>
@@ -370,6 +377,7 @@ export default function AppLayout({ children }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-card/85 px-4 backdrop-blur-md lg:px-8">
             <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen((o) => !o)} aria-label="Menu">{mobileOpen ? <X /> : <Menu />}</Button>
+            {pathname !== '/app' && <BackButton />}
             <nav className="flex min-w-0 items-center gap-1.5 text-sm" aria-label="Breadcrumb">
               <BrandAvatar brand={workspace} className="hidden size-6 rounded-md text-[9px] sm:inline-flex" />
               <span className="hidden max-w-[220px] truncate font-medium text-muted-foreground sm:inline">{workspace.name}</span>
