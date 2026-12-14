@@ -23,7 +23,7 @@ export function useSyncMe() {
   return (profile) => qc.setQueryData(['me'], (old) => (old ? { ...old, user: { ...old.user, ...profile } } : old));
 }
 
-export function AvatarPicker({ profile, onChange, size = 'lg' }) {
+export function AvatarPicker({ profile, onChange, size = 'lg', stacked = false }) {
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const sync = useSyncMe();
@@ -46,15 +46,15 @@ export function AvatarPicker({ profile, onChange, size = 'lg' }) {
 
   const box = size === 'lg' ? 'size-24' : 'size-16';
   return (
-    <div className="flex items-center gap-5">
-      <button type="button" onClick={() => input.current?.click()} className={cn('group relative shrink-0 rounded-full ring-4 ring-accent', box)} aria-label="Change photo">
+    <div className={cn('flex', stacked ? 'flex-col items-start gap-3' : 'items-center gap-5')}>
+      <button type="button" onClick={() => input.current?.click()} className={cn('group relative shrink-0 rounded-full ring-4', stacked ? 'ring-card' : 'ring-accent', box)} aria-label="Change photo">
         <Avatar src={profile.avatar_url} name={profile.name || '?'} className={cn(box, 'text-2xl')} />
         <span className="absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white opacity-0 transition group-hover:opacity-100"><Camera className="size-5" /></span>
         <span className="absolute -bottom-0.5 -right-0.5 grid size-8 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow"><Camera className="size-3.5" /></span>
       </button>
       <div className="space-y-2">
-        <p className="text-sm font-semibold">Profile photo</p>
-        <p className="text-xs text-muted-foreground">JPG, PNG or WEBP, up to 8 MB. Shown to your team.</p>
+        {!stacked && <p className="text-sm font-semibold">Profile photo</p>}
+        {!stacked && <p className="text-xs text-muted-foreground">JPG, PNG or WEBP, up to 8 MB. Shown to your team.</p>}
         <div className="flex gap-2">
           <Button type="button" size="sm" variant="outline" loading={busy} onClick={() => input.current?.click()}><Camera />{profile.avatar_url ? 'Change' : 'Upload'}</Button>
           {profile.avatar_url && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={remove}><Trash2 />Remove</Button>}
