@@ -5,9 +5,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ExternalLink, RotateCcw } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Badge, Button, PageHeader, Segmented } from '@/components/ui';
+import { Badge, Button, Segmented } from '@/components/ui';
 import { PlatformIcon } from '@/components/brand';
-import { DataTable, Pager, useAdminList, when } from '@/components/admin/kit';
+import { PageHeader, DataTable, Pager, useAdminList, when } from '@/components/admin/kit';
 
 const TABS = [
   { value: 'failed', label: 'Failed' },
@@ -30,19 +30,19 @@ export default function AdminPublishing() {
 
   const columns = [
     { key: 'post', label: 'Post', render: (t) => (
-      <div className="max-w-xs">
+      <div className="min-w-0 max-w-xs">
         <div className="truncate font-medium">{t.title || t.caption || 'No caption'}</div>
         <div className="text-xs text-muted-foreground">#{t.post_id} · {t.post_type} · {t.source}</div>
       </div>
     ) },
-    { key: 'account', label: 'Account', render: (t) => <span className="flex items-center gap-1.5 whitespace-nowrap"><PlatformIcon platform={t.platform} size="sm" className="size-4" />@{t.username}</span> },
+    { key: 'account', label: 'Account', render: (t) => <span className="flex min-w-0 items-center gap-1.5 md:whitespace-nowrap"><PlatformIcon platform={t.platform} size="sm" className="size-4" />@{t.username}</span> },
     { key: 'workspace_name', label: 'Workspace' },
     { key: 'when', label: status === 'published' ? 'Published' : 'Scheduled for', className: 'whitespace-nowrap', render: (t) => when(t.published_at || t.scheduled_at) },
     { key: 'detail', label: status === 'published' ? 'Link' : 'Last error', render: (t) => (status === 'published'
       ? (t.permalink ? <a href={t.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">Open<ExternalLink className="size-3" /></a> : '—')
       : (
         <div className="max-w-sm">
-          {t.last_error ? <p className="line-clamp-3 text-xs text-destructive">{t.last_error}</p> : <span className="text-muted-foreground">—</span>}
+          {t.last_error ? <p className="line-clamp-3 text-xs text-destructive [overflow-wrap:anywhere]">{t.last_error}</p> : <span className="text-muted-foreground">—</span>}
           <div className="mt-1 text-[11px] text-muted-foreground">Attempt {t.attempts}{t.next_attempt_at ? ` · next ${when(t.next_attempt_at)}` : ''}</div>
         </div>
       )) },

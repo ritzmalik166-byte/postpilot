@@ -80,7 +80,7 @@ function Settings() {
 
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <CardTitle className="flex items-center gap-2"><Link2 className="size-4" />Channels</CardTitle>
                 <Button asChild size="sm" variant="outline"><Link href="/app/accounts">Manage connections</Link></Button>
               </div>
@@ -94,7 +94,7 @@ function Settings() {
                     className="flex items-center gap-3 rounded-lg border p-3 transition hover:border-primary/40 hover:bg-muted/40">
                     <PlatformIcon platform={id} className={cn(!mine.length && accounts && 'opacity-40 grayscale')} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold">{PLATFORM_NAMES[id]}</span>
+                      <span className="block truncate text-sm font-semibold">{PLATFORM_NAMES[id]}</span>
                       <span className="block truncate text-xs text-muted-foreground">{!accounts ? '…' : mine.length ? mine.map((a) => a.display_name || a.username).join(', ') : 'Not connected'}</span>
                     </span>
                     {accounts && (mine.length ? <Badge tone="success">{mine.length}</Badge> : <Badge tone="outline">Connect</Badge>)}
@@ -108,7 +108,7 @@ function Settings() {
         <TabsContent value="team">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <CardTitle className="flex items-center gap-2"><Users className="size-4" />Team</CardTitle>
                 <Badge tone="outline">Invites coming in Phase 2</Badge>
               </div>
@@ -129,7 +129,7 @@ function Settings() {
         <TabsContent value="plan">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <CardTitle className="flex items-center gap-2"><CreditCard className="size-4" />Plan</CardTitle>
                 <Badge tone="success" className="capitalize">{workspace.plan}</Badge>
               </div>
@@ -146,7 +146,7 @@ function Settings() {
                 <BrandAvatar brand={w} className="size-11 rounded-xl" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-bold">{w.name}</p>
-                  <p className="text-xs text-muted-foreground">{w.accounts_count} profile{w.accounts_count === 1 ? '' : 's'} · <span className="capitalize">{w.role}</span>{w.suspended_at ? ' · suspended' : ''}</p>
+                  <p className="truncate text-xs text-muted-foreground">{w.accounts_count} profile{w.accounts_count === 1 ? '' : 's'} · <span className="capitalize">{w.role}</span>{w.suspended_at ? ' · suspended' : ''}</p>
                 </div>
                 {w.id === workspace.id ? <Badge tone="primary">Current</Badge> : <Button size="sm" variant="outline" onClick={() => switchWorkspace(w.id)}>Switch</Button>}
               </Card>

@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Logo, PlatformIcon } from '@/components/brand';
 import { Button, Input, Field } from '@/components/ui';
+import { ThemeToggle } from '@/components/theme';
 
 const POINTS = [
   { icon: CalendarClock, text: 'Schedule posts, Reels, carousels and stories to the exact minute' },
@@ -72,13 +73,13 @@ export function OtpStep({ initial, onDone, onBack, buttonVariant = 'brand' }) {
         </div>
         <Field label="Mobile number">
           <div className="flex">
-            <span className="flex h-9 items-center rounded-l-lg border border-r-0 bg-muted px-3 text-sm font-medium text-muted-foreground">🇮🇳 +91</span>
-            <Input className="rounded-l-none" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} required autoFocus />
+            <span className="flex shrink-0 items-center whitespace-nowrap rounded-l-lg border border-r-0 border-input bg-muted px-3 text-sm font-medium text-muted-foreground">🇮🇳 +91</span>
+            <Input className="min-w-0 rounded-l-none" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} required autoFocus />
           </div>
         </Field>
         {message && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{message}</p>}
         <Button type="submit" variant={buttonVariant} className="w-full" size="lg" loading={busy}>Send code</Button>
-        <button type="button" onClick={onBack} className="w-full text-center text-sm text-muted-foreground hover:text-foreground">Back</button>
+        <button type="button" onClick={onBack} className="w-full py-1 text-center text-sm text-muted-foreground hover:text-foreground">Back</button>
       </form>
     );
   }
@@ -93,16 +94,16 @@ export function OtpStep({ initial, onDone, onBack, buttonVariant = 'brand' }) {
       <Field label="Verification code">
         <Input value={code} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, ch.length); setCode(v); }}
           inputMode="numeric" autoComplete="one-time-code" maxLength={ch.length} placeholder={'•'.repeat(ch.length)}
-          className="h-12 text-center text-2xl font-semibold tracking-[0.5em]" required autoFocus />
+          className="h-12 pl-[0.5em] text-center !text-2xl font-semibold tracking-[0.3em] min-[360px]:tracking-[0.5em]" required autoFocus />
       </Field>
       {message && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{message}</p>}
       <Button type="submit" variant={buttonVariant} className="w-full" size="lg" loading={busy} disabled={code.length !== ch.length}>
         {ch.purpose === 'signup' ? 'Verify and create account' : 'Verify and sign in'}
       </Button>
-      <div className="flex items-center justify-between text-sm">
-        <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground">Back</button>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+        <button type="button" onClick={onBack} className="py-1 text-muted-foreground hover:text-foreground">Back</button>
         {!ch.fixedCode && (
-          <button type="button" onClick={resendCode} disabled={wait > 0 || busy} className="font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline">
+          <button type="button" onClick={resendCode} disabled={wait > 0 || busy} className="py-1 font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline">
             {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
           </button>
         )}
@@ -159,8 +160,8 @@ function Form({ mode, onStep }) {
       {signup && (
         <Field label="Mobile number" error={errors.phone} hint="We'll text a code to verify it. Used for sign-in codes.">
           <div className="flex">
-            <span className="flex h-9 items-center rounded-l-lg border border-r-0 bg-muted px-3 text-sm font-medium text-muted-foreground">🇮🇳 +91</span>
-            <Input className="rounded-l-none" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" value={values.phone} onChange={set('phone')} required />
+            <span className="flex shrink-0 items-center whitespace-nowrap rounded-l-lg border border-r-0 border-input bg-muted px-3 text-sm font-medium text-muted-foreground">🇮🇳 +91</span>
+            <Input className="min-w-0 rounded-l-none" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" value={values.phone} onChange={set('phone')} required />
           </div>
         </Field>
       )}
@@ -222,17 +223,17 @@ export function AuthPage({ mode }) {
   const signup = mode === 'signup';
   const [step, setStep] = useState('form');
   return (
-    <div className="grid min-h-screen bg-card lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-      <div className="flex flex-col px-6 py-8 sm:px-12">
-        <Logo />
-        <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-10">
-          <div className="mb-8">
-            <h1 className="text-[28px] font-extrabold leading-tight">{step === 'otp' ? "Verify it's you" : signup ? 'Create your PostPilot account' : 'Sign in to PostPilot'}</h1>
+    <div className="grid min-h-dvh grid-cols-1 bg-card lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="flex min-w-0 flex-col px-5 py-6 sm:px-12 sm:py-8">
+        <div className="flex items-center justify-between gap-3"><Logo /><ThemeToggle /></div>
+        <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-8 sm:py-10">
+          <div className="mb-6 sm:mb-8">
+            <h1 className="text-balance text-2xl font-extrabold leading-tight sm:text-[28px]">{step === 'otp' ? "Verify it's you" : signup ? 'Create your PostPilot account' : 'Sign in to PostPilot'}</h1>
             <p className="mt-2 text-[15px] text-muted-foreground">{step === 'otp' ? 'One more step to keep your brands safe.' : signup ? 'Plan, publish and measure every brand from one place. Free plan, no card needed.' : 'Welcome back. Manage every brand and profile from one place.'}</p>
           </div>
           <Suspense><Form mode={mode} onStep={setStep} /></Suspense>
           {step === 'form' && (
-            <p className="mt-8 border-t pt-6 text-center text-sm text-muted-foreground">
+            <p className="mt-6 border-t pt-5 text-center text-sm text-muted-foreground sm:mt-8 sm:pt-6">
               {signup ? 'Already have an account? ' : 'New to PostPilot? '}
               <Link href={signup ? '/login' : '/signup'} className="font-semibold text-primary hover:underline">{signup ? 'Sign in' : 'Create a free account'}</Link>
             </p>

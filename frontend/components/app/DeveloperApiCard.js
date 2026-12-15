@@ -16,7 +16,7 @@ function CopyBox({ value }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center gap-2 rounded-lg border bg-muted/50 p-1.5 pl-3">
-      <code className="min-w-0 flex-1 truncate text-xs">{value}</code>
+      <code className="min-w-0 flex-1 break-all text-xs">{value}</code>
       <Button size="sm" variant="secondary" onClick={() => { navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
         {copied ? <Check /> : <Copy />}{copied ? 'Copied' : 'Copy'}
       </Button>
@@ -50,11 +50,11 @@ export function DeveloperApiCard() {
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-4 border-b bg-gradient-to-r from-violet-500/10 to-transparent p-5 sm:flex-row sm:items-center">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><Braces className="size-5" /></span>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2"><h2 className="font-semibold">Developer API</h2><Badge tone="primary">v1</Badge></div>
           <p className="text-sm text-muted-foreground">Connect your own website, CRM or app to PostPilot: read profiles, posts and results, and create drafts or scheduled posts.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
           <Button asChild variant="outline"><Link href="/docs/api" target="_blank"><BookOpen />API docs</Link></Button>
           {isAdmin && data?.hasAccess && <Button variant="brand" onClick={() => setOpen(true)}><KeyRound />Create API key</Button>}
         </div>
@@ -73,10 +73,10 @@ export function DeveloperApiCard() {
         ) : (
           <>
             {created && (
-              <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
-                <p className="flex items-center gap-2 text-sm font-semibold"><AlertTriangle className="size-4 text-amber-500" />Copy this key now. It is shown only once.</p>
+              <div className="space-y-2 rounded-xl border border-warning/40 bg-warning/10 p-4">
+                <p className="flex items-start gap-2 text-sm font-semibold"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />Copy this key now. It is shown only once.</p>
                 <CopyBox value={created.key} />
-                <p className="text-xs text-muted-foreground">Send it as <code>Authorization: Bearer &lt;key&gt;</code>. Keep it on your server, never in a web page or mobile app.</p>
+                <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Send it as <code>Authorization: Bearer &lt;key&gt;</code>. Keep it on your server, never in a web page or mobile app.</p>
                 <Button size="sm" variant="ghost" onClick={() => setCreated(null)}>I have saved it</Button>
               </div>
             )}
@@ -99,13 +99,13 @@ export function DeveloperApiCard() {
               {data.keys.length ? (
                 <div className="divide-y rounded-xl border">
                   {data.keys.map((k) => (
-                    <div key={k.id} className={cn('flex flex-wrap items-center gap-3 px-4 py-3 text-sm', k.revoked_at && 'opacity-50')}>
-                      <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-2 font-semibold">{k.name}<Badge tone={k.revoked_at ? 'muted' : k.can_write ? 'warning' : 'outline'}>{k.revoked_at ? 'Revoked' : k.can_write ? 'Read and write' : 'Read only'}</Badge></p>
+                    <div key={k.id} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm', k.revoked_at && 'opacity-50')}>
+                      <div className="min-w-0 grow basis-48">
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold"><span className="min-w-0 [overflow-wrap:anywhere]">{k.name}</span><Badge tone={k.revoked_at ? 'muted' : k.can_write ? 'warning' : 'outline'}>{k.revoked_at ? 'Revoked' : k.can_write ? 'Read and write' : 'Read only'}</Badge></p>
                         <p className="text-xs text-muted-foreground"><code>{k.key_prefix}…</code> · by {k.created_by_name || 'someone'} · {k.last_used_at ? `last used ${relative(k.last_used_at)}` : 'never used'} · {n(k.used_this_month)} requests this month</p>
                       </div>
                       {!k.revoked_at && (
-                        <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive"
+                        <Button size="sm" variant="ghost" className="ml-auto text-destructive hover:text-destructive"
                           onClick={async () => { if (await confirm({ title: `Revoke "${k.name}"?`, description: 'Anything using this key stops working at once. This cannot be undone.', confirmLabel: 'Revoke', danger: true })) revoke.mutate(k.id); }}>
                           <Trash2 />Revoke
                         </Button>
@@ -125,12 +125,12 @@ export function DeveloperApiCard() {
             <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Company website" maxLength={80} autoFocus /></Field>
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-3">
               <Switch checked={canWrite} onCheckedChange={setCanWrite} className="mt-0.5" />
-              <span className="text-sm">
+              <span className="min-w-0 text-sm">
                 <span className="font-semibold">Allow creating posts</span>
                 <span className="block text-xs text-muted-foreground">Off: the key can only read profiles, posts and results. On: it can also add media and create drafts or scheduled posts.</span>
               </span>
             </label>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
               <Button variant="brand" disabled={name.trim().length < 2} loading={create.isPending} onClick={() => create.mutate()}>Create key</Button>
             </div>

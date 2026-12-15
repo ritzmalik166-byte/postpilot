@@ -69,7 +69,7 @@ function Analytics() {
 
   if (network && accounts && !accounts.length) {
     return <EmptyState icon={BarChart3} title={`${PLATFORM_NAMES[network]} isn't connected to this brand`} description={`Connect a ${PLATFORM_NAMES[network]} profile to see its followers, reach and engagement here.`}
-      action={<div className="flex gap-2"><Button asChild><Link href={`/app/accounts?connect=${network}`}>Connect {PLATFORM_NAMES[network]}</Link></Button>{used.length > 0 && <Button variant="outline" onClick={() => go(null)}>See all channels</Button>}</div>} />;
+      action={<div className="flex flex-wrap justify-center gap-2"><Button asChild><Link href={`/app/accounts?connect=${network}`}>Connect {PLATFORM_NAMES[network]}</Link></Button>{used.length > 0 && <Button variant="outline" onClick={() => go(null)}>See all channels</Button>}</div>} />;
   }
   if (accounts && !accounts.length) {
     return <EmptyState icon={BarChart3} title="No accounts yet" description="Connect an Instagram account or Facebook Page to see followers, reach and engagement." action={<Button asChild><Link href="/app/accounts">Connect account</Link></Button>} />;
@@ -85,7 +85,7 @@ function Analytics() {
     <div className="min-w-0 space-y-6">
       <PageHeader title={network ? `${PLATFORM_NAMES[network]} analytics` : 'Analytics'} description="Performance of posts published through PostPilot. Updated every 6 hours."
         actions={<>
-          {accounts?.length > 1 && <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-64">{accounts.map((a) => <option key={a.id} value={a.id}>{a.platform === 'instagram' ? '@' : ''}{['linkedin', 'facebook'].includes(a.platform) ? a.display_name || a.username : a.username} · {{ youtube: 'YouTube', linkedin: 'LinkedIn', facebook: 'Facebook' }[a.platform] || 'Instagram'}</option>)}</Select>}
+          {accounts?.length > 1 && <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-full sm:w-64">{accounts.map((a) => <option key={a.id} value={a.id}>{a.platform === 'instagram' ? '@' : ''}{['linkedin', 'facebook'].includes(a.platform) ? a.display_name || a.username : a.username} · {{ youtube: 'YouTube', linkedin: 'LinkedIn', facebook: 'Facebook' }[a.platform] || 'Instagram'}</option>)}</Select>}
           <Segmented value={days} onChange={setDays} options={[{ value: '7', label: '7d' }, { value: '30', label: '30d' }, { value: '90', label: '90d' }]} />
         </>} />
 
@@ -117,7 +117,7 @@ function Analytics() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader><CardTitle>Followers</CardTitle><CardDescription>Daily snapshot. History builds up from the day the account was connected.</CardDescription></CardHeader>
-          <CardContent className="h-72">
+          <CardContent className="h-60 min-w-0 sm:h-72">
             {followers.length > 1 ? (
               <ResponsiveContainer>
                 <AreaChart data={followers} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
@@ -140,7 +140,7 @@ function Analytics() {
 
         <Card>
           <CardHeader><CardTitle>Engagement rate by format</CardTitle><CardDescription>Which post type works best for this audience.</CardDescription></CardHeader>
-          <CardContent className="h-72">
+          <CardContent className="h-60 min-w-0 sm:h-72">
             {byType.length ? (
               <ResponsiveContainer>
                 <BarChart data={byType} margin={{ top: 8, right: 8, left: -8, bottom: 0 }} barCategoryGap="30%">
@@ -161,18 +161,19 @@ function Analytics() {
           <CardHeader><CardTitle>Top posts</CardTitle><CardDescription>Ranked by total engagement.</CardDescription></CardHeader>
           <CardContent className="divide-y">
             {data?.topPosts.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 py-3">
+              <div key={p.id} className="flex items-center gap-2.5 py-3 sm:gap-3">
                 <Thumb url={p.thumb} kind={p.thumb_kind} type={p.post_type} className="size-12 shrink-0 rounded-lg" />
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-1 break-all text-sm font-medium">{p.caption || <span className="italic text-muted-foreground">No caption</span>}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:gap-x-4">
                     <span>{fmt(p.published_at, tz, { day: 'numeric', month: 'short' })}</span>
                     <span className="flex items-center gap-1"><Eye className="size-3.5" />{p.metrics.reach != null ? compact(p.metrics.reach) : '–'}</span>
                     <span className="flex items-center gap-1"><Heart className="size-3.5" />{p.metrics.likes != null ? compact(p.metrics.likes) : '–'}</span>
                     <span className="flex items-center gap-1"><MessageCircle className="size-3.5" />{p.metrics.comments != null ? compact(p.metrics.comments) : '–'}</span>
+                    {p.engagementRate != null && <span className="font-semibold tabular-nums text-primary sm:hidden">{pct(p.engagementRate)}</span>}
                   </div>
                 </div>
-                {p.engagementRate != null && <Badge tone="primary" className="shrink-0 tabular-nums">{pct(p.engagementRate)}</Badge>}
+                {p.engagementRate != null && <Badge tone="primary" className="hidden shrink-0 tabular-nums sm:inline-flex">{pct(p.engagementRate)}</Badge>}
                 {p.permalink && <a href={p.permalink} target="_blank" rel="noreferrer" className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Open post"><ExternalLink className="size-4" /></a>}
               </div>
             ))}
@@ -188,11 +189,11 @@ function Analytics() {
           <CardContent>
             <ol className="divide-y">
               {best?.slots.map((s, i) => (
-                <li key={`${s.weekday}-${s.hour}`} className="flex items-center gap-3 py-2.5 text-sm">
+                <li key={`${s.weekday}-${s.hour}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
                   <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{i + 1}</span>
                   <span className="w-10 shrink-0 font-medium">{WEEKDAY_NAMES[s.weekday]}</span>
                   <span className="whitespace-nowrap rounded-md bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">{new Date(Date.UTC(2000, 0, 1, s.hour)).toLocaleTimeString('en-IN', { hour: 'numeric', timeZone: 'UTC' })}</span>
-                  {s.score != null && <span className="ml-auto text-xs text-muted-foreground">{pct(s.score)} avg · {s.posts} posts</span>}
+                  {s.score != null && <span className="ml-auto whitespace-nowrap text-xs text-muted-foreground">{pct(s.score)} avg · {s.posts} posts</span>}
                 </li>
               ))}
             </ol>

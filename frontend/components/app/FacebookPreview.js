@@ -8,7 +8,7 @@ import { MediaView } from './bits';
 export function FacebookPreview({ account, media = [], caption }) {
   const grid = media.length > 1;
   return (
-    <div className="mx-auto w-full max-w-[380px] overflow-hidden rounded-xl border bg-card text-[13px] shadow-xl">
+    <div className="mx-auto w-full max-w-[380px] overflow-hidden rounded-xl border bg-card text-[13px] text-card-foreground shadow-xl">
       <div className="flex items-center gap-2 p-3">
         <Avatar src={account?.avatar_url} name={account?.display_name || account?.username || 'Page'} className="size-10" />
         <div className="min-w-0 flex-1">

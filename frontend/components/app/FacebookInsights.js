@@ -18,26 +18,26 @@ export function FacebookInsights({ account, days }) {
   });
   const main = data?.metrics?.[0];
   return (
-    <Card>
+    <Card className="min-w-0">
       <CardHeader>
         <CardTitle>Facebook Page insights</CardTitle>
         <CardDescription>Read from Facebook for {account.display_name || account.username}, last {days} days.</CardDescription>
       </CardHeader>
       <CardContent>
         {isLoading && <Skeleton className="h-56" />}
-        {error && <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm">{error.message}</p>}
+        {error && <p className="break-words rounded-lg bg-warning/10 px-3 py-2 text-sm">{error.message}</p>}
         {data && !data.metrics.length && <p className="py-6 text-center text-sm text-muted-foreground">Facebook has no insights for this Page yet. New or small Pages can take a few days.</p>}
         {data?.metrics.length > 0 && (
           <>
-            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {data.metrics.map((m) => (
-                <div key={m.metric} className="rounded-lg border p-3">
+                <div key={m.metric} className="min-w-0 rounded-lg border p-3">
                   <p className="text-xs text-muted-foreground">{m.label}</p>
                   <p className="mt-1 font-display text-2xl font-bold tabular-nums">{compact(m.total)}</p>
                 </div>
               ))}
             </div>
-            <div className="mt-5 h-56">
+            <div className="mt-5 h-56 min-w-0">
               <ResponsiveContainer>
                 <AreaChart data={main.values} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />

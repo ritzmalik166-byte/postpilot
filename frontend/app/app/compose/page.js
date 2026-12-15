@@ -191,15 +191,15 @@ function Composer() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{editId ? 'Edit post' : 'Create post'}</h1>
+          <h1 className="text-xl font-bold sm:text-2xl">{editId ? 'Edit post' : 'Create post'}</h1>
           <p className="text-sm text-muted-foreground">Times are in {tz.replace('_', ' ')}.</p>
         </div>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-4 sm:space-y-5">
           {/* Accounts */}
-          <Card className="p-5">
+          <Card className="p-4 sm:p-5">
             <h2 className="mb-3 text-sm font-semibold">Post to</h2>
             {accountsLoading ? <Skeleton className="h-12" /> : (
               <div className="flex flex-wrap gap-2">
@@ -207,7 +207,7 @@ function Composer() {
                   const on = accountIds.includes(a.id);
                   return (
                     <button key={a.id} type="button" onClick={() => toggleAccount(a)}
-                      className={cn('flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm transition', on ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'opacity-60 hover:opacity-100')}>
+                      className={cn('flex max-w-full items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm transition max-lg:min-h-10', on ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'opacity-60 hover:opacity-100')}>
                       <span className="relative"><Avatar src={a.avatar_url} name={a.username} className="size-7" /><PlatformIcon platform={a.platform} size="sm" className="absolute -bottom-1 -right-1 size-3.5 rounded-full ring-2 ring-card" /></span>
                       {a.platform === 'instagram' ? '@' : ''}{['linkedin', 'facebook'].includes(a.platform) ? a.display_name || a.username : a.username}{a.is_simulated ? <Badge tone="outline">demo</Badge> : null}
                     </button>
@@ -224,7 +224,7 @@ function Composer() {
           </Card>
 
           {/* Type + media */}
-          <Card className="space-y-4 p-5">
+          <Card className="space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-semibold">Content</h2>
               {youtube ? <Badge tone="outline"><Film />YouTube video · one file</Badge>
@@ -234,14 +234,14 @@ function Composer() {
             {media.length > 0 && (
               <div className="flex flex-wrap gap-3">
                 {media.map((m, i) => (
-                  <div key={m.id} className="group relative size-28 overflow-hidden rounded-lg border bg-muted">
+                  <div key={m.id} className="group relative size-24 overflow-hidden rounded-lg border bg-muted xs:size-28">
                     <MediaView item={m} className="size-full" />
                     <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 text-[11px] font-medium text-white">{i + 1}</span>
-                    <button type="button" onClick={() => setMedia((x) => x.filter((y) => y.id !== m.id))} className="absolute right-1 top-1 rounded-full bg-black/60 p-0.5 text-white opacity-0 transition group-hover:opacity-100" aria-label="Remove"><X className="size-3.5" /></button>
+                    <button type="button" onClick={() => setMedia((x) => x.filter((y) => y.id !== m.id))} className="touch-show absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white opacity-0 transition focus-visible:opacity-100 group-hover:opacity-100" aria-label="Remove"><X className="size-4" /></button>
                     {media.length > 1 && (
-                      <div className="absolute inset-x-1 bottom-1 flex justify-between opacity-0 transition group-hover:opacity-100">
-                        <button type="button" disabled={i === 0} onClick={() => move(i, -1)} className="rounded bg-black/60 p-0.5 text-white disabled:opacity-0" aria-label="Move left"><ArrowLeft className="size-3.5" /></button>
-                        <button type="button" disabled={i === media.length - 1} onClick={() => move(i, 1)} className="rounded bg-black/60 p-0.5 text-white disabled:opacity-0" aria-label="Move right"><ArrowRight className="size-3.5" /></button>
+                      <div className="touch-show absolute inset-x-1 bottom-1 flex justify-between opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
+                        <button type="button" disabled={i === 0} onClick={() => move(i, -1)} className="rounded bg-black/60 p-1 text-white disabled:opacity-0" aria-label="Move left"><ArrowLeft className="size-4" /></button>
+                        <button type="button" disabled={i === media.length - 1} onClick={() => move(i, 1)} className="rounded bg-black/60 p-1 text-white disabled:opacity-0" aria-label="Move right"><ArrowRight className="size-4" /></button>
                       </div>
                     )}
                   </div>
@@ -272,7 +272,7 @@ function Composer() {
           </Card>
 
           {/* Caption */}
-          <Card className="space-y-4 p-5">
+          <Card className="space-y-4 p-4 sm:p-5">
             {youtube && (
               <Field label="Title">
                 <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={YT_TITLE_LIMIT + 20} placeholder="What is the video about?" />
@@ -322,7 +322,7 @@ function Composer() {
           </Card>
 
           {/* When */}
-          <Card className="space-y-4 p-5">
+          <Card className="space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-semibold">When</h2>
               <Segmented value={when} onChange={setWhen} options={[
@@ -348,7 +348,7 @@ function Composer() {
                     <div className="flex flex-wrap gap-2">
                       {best.chips.map((c) => (
                         <button key={c.dateStr + c.timeStr} type="button" onClick={() => { setDate(c.dateStr); setTime(c.timeStr); }}
-                          className={cn('rounded-full border px-3 py-1 text-xs font-medium transition hover:border-primary hover:text-primary', date === c.dateStr && time === c.timeStr && 'border-primary bg-primary/5 text-primary')}>
+                          className={cn('rounded-full border px-3 py-1 text-xs font-medium transition hover:border-primary hover:text-primary max-lg:min-h-9', date === c.dateStr && time === c.timeStr && 'border-primary bg-primary/5 text-primary')}>
                           {c.label}
                         </button>
                       ))}
@@ -367,8 +367,8 @@ function Composer() {
             </div>
           )}
 
-          <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur lg:mx-0 lg:rounded-xl lg:border">
-            <Button variant="ghost" onClick={() => router.back()}>Cancel</Button>
+          <div className="sticky bottom-0 z-10 -mx-3 flex items-center justify-end gap-2 border-t bg-background/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur xs:-mx-4 xs:px-4 lg:mx-0 lg:rounded-xl lg:border lg:pb-3 [&>button]:max-sm:flex-1">
+            <Button variant="ghost" className="max-sm:hidden" onClick={() => router.back()}>Cancel</Button>
             {action !== 'draft' && <Button variant="outline" onClick={() => save.mutate('draft')} loading={save.isPending && save.variables === 'draft'}><Save />Save draft</Button>}
             <Button variant="brand" disabled={blocked} onClick={() => save.mutate(action)} loading={save.isPending && save.variables === action}>
               {action === 'publish_now' ? <><Send />Publish now</> : action === 'draft' ? <><Save />Save draft</> : <><CalendarClock />Schedule</>}
@@ -377,16 +377,16 @@ function Composer() {
         </div>
 
         {/* Preview */}
-        <div className="xl:sticky xl:top-20 xl:self-start">
+        <div className="min-w-0 xl:sticky xl:top-20 xl:self-start">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Preview</h2>
             {accountIds.length > 1 && (
-              <Select value={previewAcc?.id} onChange={(e) => setPreviewAccount(Number(e.target.value))} className="h-8 w-44 text-xs" aria-label="Preview profile">
+              <Select value={previewAcc?.id} onChange={(e) => setPreviewAccount(Number(e.target.value))} className="h-9 w-44 max-w-[60%] text-xs lg:h-8" aria-label="Preview profile">
                 {active.filter((a) => accountIds.includes(a.id)).map((a) => <option key={a.id} value={a.id}>{a.display_name || a.username}</option>)}
               </Select>
             )}
           </div>
-          <div className="rounded-2xl bg-muted/50 p-6">
+          <div className="rounded-2xl bg-muted/50 p-3 sm:p-6">
             {linkedin ? <LinkedInPreview account={previewAcc} media={media} caption={caption} asDocument={liDoc} title={title} />
               : previewAcc?.platform === 'facebook' ? <FacebookPreview account={previewAcc} media={media} caption={caption} />
               : youtube

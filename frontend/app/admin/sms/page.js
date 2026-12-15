@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, PageHeader, Segmented } from '@/components/ui';
-import { DataTable, Pager, useAdminList, when } from '@/components/admin/kit';
+import { Badge, Segmented } from '@/components/ui';
+import { PageHeader, DataTable, Pager, useAdminList, when } from '@/components/admin/kit';
 
 const PURPOSE = { signup: 'Sign-up', login: 'Sign-in', add_phone: 'Add mobile' };
 

@@ -44,10 +44,10 @@ export function LogoPicker({ src, name, onPick, onRemove, busy, disabled }) {
       onDragOver={(e) => { if (!disabled) { e.preventDefault(); setOver(true); } }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); if (!disabled) take(e.dataTransfer.files?.[0]); }}
-      className={cn('flex items-center gap-4 rounded-xl border border-dashed p-4 transition-colors', over ? 'border-primary bg-accent' : 'bg-muted/40')}
+      className={cn('flex items-center gap-3 rounded-xl border border-dashed p-3 transition-colors sm:gap-4 sm:p-4', over ? 'border-primary bg-accent' : 'bg-muted/40')}
     >
       <button type="button" disabled={disabled} onClick={() => input.current?.click()} aria-label="Choose a brand image"
-        className="group relative size-[72px] shrink-0 overflow-hidden rounded-2xl ring-1 ring-border transition hover:ring-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
+        className="group relative size-14 shrink-0 overflow-hidden rounded-2xl sm:size-[72px] ring-1 ring-border transition hover:ring-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
         {src
           ? <img src={src} alt="" className="size-full object-cover" />
           : name?.trim()
@@ -115,7 +115,7 @@ export function AddBrandDialog({ open, onOpenChange, defaultTimezone = 'Asia/Kol
           <Field label="Time zone" hint="The planner and scheduler for this brand use this zone.">
             <Select value={timezone} onChange={(e) => setTimezone(e.target.value)}>{zones.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}</Select>
           </Field>
-          <div className="flex justify-end gap-2 pt-1">
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={create.isPending}>Cancel</Button>
             <Button type="submit" variant="brand" disabled={!valid} loading={create.isPending}>Create brand</Button>
           </div>

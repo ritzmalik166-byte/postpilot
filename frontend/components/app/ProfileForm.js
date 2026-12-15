@@ -46,16 +46,16 @@ export function AvatarPicker({ profile, onChange, size = 'lg', stacked = false }
 
   const box = size === 'lg' ? 'size-24' : 'size-16';
   return (
-    <div className={cn('flex', stacked ? 'flex-col items-start gap-3' : 'items-center gap-5')}>
+    <div className={cn('flex', stacked ? 'flex-col items-start gap-3' : 'items-center gap-4 sm:gap-5')}>
       <button type="button" onClick={() => input.current?.click()} className={cn('group relative shrink-0 rounded-full ring-4', stacked ? 'ring-card' : 'ring-accent', box)} aria-label="Change photo">
         <Avatar src={profile.avatar_url} name={profile.name || '?'} className={cn(box, 'text-2xl')} />
         <span className="absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white opacity-0 transition group-hover:opacity-100"><Camera className="size-5" /></span>
         <span className="absolute -bottom-0.5 -right-0.5 grid size-8 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow"><Camera className="size-3.5" /></span>
       </button>
-      <div className="space-y-2">
+      <div className="min-w-0 space-y-2">
         {!stacked && <p className="text-sm font-semibold">Profile photo</p>}
         {!stacked && <p className="text-xs text-muted-foreground">JPG, PNG or WEBP, up to 8 MB. Shown to your team.</p>}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="outline" loading={busy} onClick={() => input.current?.click()}><Camera />{profile.avatar_url ? 'Change' : 'Upload'}</Button>
           {profile.avatar_url && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={remove}><Trash2 />Remove</Button>}
         </div>
@@ -70,7 +70,7 @@ export function UseCasePicker({ value, onChange }) {
     <div className="grid gap-2 sm:grid-cols-2">
       {USE_CASES.map(({ value: v, label, hint, icon: Icon }) => (
         <button key={v} type="button" onClick={() => onChange(v)}
-          className={cn('flex items-center gap-3 rounded-xl border bg-card p-3 text-left transition hover:border-primary/50',
+          className={cn('flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-left transition hover:border-primary/50',
             value === v && 'border-primary bg-accent ring-2 ring-primary/20')}>
           <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', value === v ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}><Icon className="size-4" /></span>
           <span className="min-w-0"><span className="block text-sm font-semibold">{label}</span>{hint && <span className="block text-xs text-muted-foreground">{hint}</span>}</span>
@@ -85,7 +85,7 @@ export function TeamSizePicker({ value, onChange }) {
     <div className="flex flex-wrap gap-2">
       {TEAM_SIZES.map((t) => (
         <button key={t} type="button" onClick={() => onChange(t)}
-          className={cn('h-9 min-w-[64px] rounded-lg border bg-card px-3 text-sm font-semibold transition hover:border-primary/50', value === t && 'border-primary bg-primary text-primary-foreground')}>
+          className={cn('h-9 min-w-[64px] rounded-lg border bg-card px-3 max-lg:h-10 text-sm font-semibold transition hover:border-primary/50', value === t && 'border-primary bg-primary text-primary-foreground')}>
           {t === '1' ? 'Just me' : t}
         </button>
       ))}

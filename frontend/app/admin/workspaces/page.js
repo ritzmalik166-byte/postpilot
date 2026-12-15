@@ -5,10 +5,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Ban, CheckCircle2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Avatar, Badge, Button, Dialog, DialogContent, PageHeader, Select, Skeleton } from '@/components/ui';
+import { Avatar, Badge, Button, Dialog, DialogContent, Select, Skeleton } from '@/components/ui';
 import { PlatformIcon } from '@/components/brand';
 import { StatusBadge } from '@/components/app/bits';
-import { DataTable, Pager, SearchBox, Section, Toolbar, useAdminList, useDebounced, when } from '@/components/admin/kit';
+import { PageHeader, DataTable, Pager, SearchBox, Section, Toolbar, useAdminList, useDebounced, when } from '@/components/admin/kit';
 import { confirm } from '@/components/confirm';
 
 const PLANS = ['free', 'starter', 'pro', 'agency', 'enterprise'];
@@ -30,9 +30,9 @@ function WorkspaceDetail({ id, onClose }) {
         {!w ? <Skeleton className="h-40" /> : (
           <>
             <div className="mb-6 flex flex-wrap items-end gap-3">
-              <label className="text-sm">
+              <label className="w-full text-sm xs:w-auto">
                 <span className="mb-1 block text-muted-foreground">Plan</span>
-                <Select value={w.plan} onChange={(e) => update.mutate({ plan: e.target.value })} className="w-40 capitalize">
+                <Select value={w.plan} onChange={(e) => update.mutate({ plan: e.target.value })} className="w-full capitalize xs:w-40">
                   {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
                 </Select>
               </label>
@@ -41,15 +41,15 @@ function WorkspaceDetail({ id, onClose }) {
                 : <Button variant="outline" onClick={async () => { if (await confirm({ title: `Suspend "${w.name}"?`, description: 'Members lose access and its scheduled posts are held until you reactivate it.', confirmLabel: 'Suspend', danger: true })) update.mutate({ suspended: true }); }}><Ban />Suspend</Button>}
               {w.suspended_at && <Badge tone="destructive">Suspended {when(w.suspended_at)}</Badge>}
             </div>
-            <dl className="mb-6 grid grid-cols-2 gap-3 text-sm">
+            <dl className="mb-6 grid grid-cols-2 gap-3 rounded-xl bg-muted/50 p-3 text-sm [&_dd]:font-medium [&_dd]:[overflow-wrap:anywhere] [&_dt]:text-xs">
               <div><dt className="text-muted-foreground">Created</dt><dd>{when(w.created_at)}</dd></div>
               <div><dt className="text-muted-foreground">Time zone</dt><dd>{w.timezone}</dd></div>
             </dl>
 
             <Section title={`Social accounts (${data.accounts.length})`}>
-              <div className="divide-y rounded-lg border text-sm">
+              <div className="divide-y overflow-hidden rounded-xl border text-sm">
                 {data.accounts.map((a) => (
-                  <div key={a.id} className="flex items-center gap-3 px-3 py-2">
+                  <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                     <PlatformIcon platform={a.platform} size="sm" />
                     <span className="min-w-0 flex-1 truncate">@{a.username}{a.is_simulated ? <span className="text-muted-foreground"> (demo)</span> : null}</span>
                     {a.followers_count != null && <span className="text-xs text-muted-foreground">{a.followers_count.toLocaleString('en-IN')} followers</span>}
@@ -61,7 +61,7 @@ function WorkspaceDetail({ id, onClose }) {
             </Section>
 
             <Section title={`Members (${data.members.length})`}>
-              <div className="divide-y rounded-lg border text-sm">
+              <div className="divide-y overflow-hidden rounded-xl border text-sm">
                 {data.members.map((m) => (
                   <div key={m.id} className="flex items-center gap-3 px-3 py-2">
                     <Avatar name={m.name} className="size-7 text-[10px]" />
@@ -74,11 +74,11 @@ function WorkspaceDetail({ id, onClose }) {
             </Section>
 
             <Section title="Latest posts">
-              <div className="divide-y rounded-lg border text-sm">
+              <div className="divide-y overflow-hidden rounded-xl border text-sm">
                 {data.posts.map((p) => (
                   <div key={p.id} className="flex items-center gap-3 px-3 py-2">
                     <span className="min-w-0 flex-1 truncate">{p.title || p.caption || <span className="text-muted-foreground">No caption</span>}</span>
-                    <span className="whitespace-nowrap text-xs text-muted-foreground">{when(p.published_at || p.scheduled_at)}</span>
+                    <span className="hidden whitespace-nowrap text-xs text-muted-foreground xs:inline">{when(p.published_at || p.scheduled_at)}</span>
                     <StatusBadge status={p.status} />
                   </div>
                 ))}
@@ -106,7 +106,7 @@ export default function AdminWorkspaces() {
     { key: 'name', label: 'Workspace', render: (w) => (
       <div className="flex items-center gap-3">
         <Avatar name={w.name} className="rounded-lg" />
-        <div className="min-w-0"><div className="font-medium">{w.name}</div><div className="truncate text-xs text-muted-foreground">{w.owner_email}</div></div>
+        <div className="min-w-0"><div className="truncate font-medium">{w.name}</div><div className="truncate text-xs text-muted-foreground">{w.owner_email}</div></div>
       </div>
     ) },
     { key: 'plan', label: 'Plan', render: (w) => <Badge tone="outline" className="capitalize">{w.plan}</Badge> },
@@ -122,11 +122,11 @@ export default function AdminWorkspaces() {
       <PageHeader title="Workspaces" description="Every brand / client workspace. Click one to change its plan, suspend it, or see its accounts and members." />
       <Toolbar>
         <SearchBox value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Workspace name or owner email" />
-        <Select value={plan} onChange={reset(setPlan)} className="capitalize sm:w-40">
+        <Select value={plan} onChange={reset(setPlan)} className="w-full capitalize sm:w-40 sm:shrink-0">
           <option value="">All plans</option>
           {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
         </Select>
-        <Select value={status} onChange={reset(setStatus)} className="sm:w-40">
+        <Select value={status} onChange={reset(setStatus)} className="w-full sm:w-40 sm:shrink-0">
           <option value="">Any status</option><option value="active">Active</option><option value="suspended">Suspended</option>
         </Select>
       </Toolbar>

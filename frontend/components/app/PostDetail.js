@@ -62,7 +62,7 @@ export function PostMenu({ post, onDeleted, trigger }) {
         {post.status === 'scheduled' && <DropdownMenuItem onSelect={() => a.unschedule.mutate(post.id)}><Undo2 />Move to drafts</DropdownMenuItem>}
         {(post.status === 'scheduled' || post.status === 'publishing') && (
           <DropdownMenuItem destructive onSelect={() => {
-            if (window.confirm('Stop this post? Scheduled and retrying uploads are cancelled. Anything already live stays live.')) a.stop.mutate(post.id);
+            confirm({ title: 'Stop this post?', description: 'Scheduled and retrying uploads are cancelled. Anything already live stays live.', confirmLabel: 'Stop publishing', danger: true }).then((ok) => { if (ok) a.stop.mutate(post.id); });
           }}><Ban />Stop publishing</DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => a.duplicate.mutate(post.id)}><Copy />Duplicate</DropdownMenuItem>
@@ -109,7 +109,7 @@ export function PostDetail({ postId, onOpenChange }) {
                 {post.media.map((m) => (
                   <div key={m.id} className="relative h-40 shrink-0 overflow-hidden rounded-lg bg-muted">
                     {m.source === 'drive'
-                      ? <a href={m.url} target="_blank" rel="noreferrer" title="Open in Google Drive"><MediaView item={m} className="h-40 w-64" /><span className="absolute bottom-1.5 left-1.5 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">{m.original_name}</span></a>
+                      ? <a href={m.url} target="_blank" rel="noreferrer" title="Open in Google Drive"><MediaView item={m} className="h-40 w-56 sm:w-64" /><span className="absolute bottom-1.5 left-1.5 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">{m.original_name}</span></a>
                       : <MediaView item={m} controls className="h-full" />}
                   </div>
                 ))}
@@ -121,8 +121,8 @@ export function PostDetail({ postId, onOpenChange }) {
               <div className="rounded-lg bg-muted/60 p-3"><div className="text-xs text-muted-foreground">Time zone</div><div className="font-medium">{post.timezone}</div></div>
             </div>
 
-            {post.title && <h3 className="text-lg font-semibold">{post.title}</h3>}
-            {post.caption && <p className="whitespace-pre-wrap rounded-lg border p-3 text-sm">{post.caption}</p>}
+            {post.title && <h3 className="text-lg font-semibold [overflow-wrap:anywhere]">{post.title}</h3>}
+            {post.caption && <p className="whitespace-pre-wrap rounded-lg border p-3 text-sm [overflow-wrap:anywhere]">{post.caption}</p>}
             {post.options && (
               <div className="flex flex-wrap gap-2 text-xs">
                 <Badge tone="outline" className="capitalize">{post.options.privacy}</Badge>
@@ -131,7 +131,7 @@ export function PostDetail({ postId, onOpenChange }) {
               </div>
             )}
             {post.source === 'drive' && post.external_ref && <p className="text-xs text-muted-foreground">Imported from Google Drive. Edit the title, description or date here; changes to the Drive file later are not picked up.</p>}
-            {post.first_comment && <p className="whitespace-pre-wrap rounded-lg border border-dashed p-3 text-sm text-muted-foreground"><span className="font-medium text-foreground">First comment: </span>{post.first_comment}</p>}
+            {post.first_comment && <p className="whitespace-pre-wrap rounded-lg border border-dashed p-3 text-sm text-muted-foreground [overflow-wrap:anywhere]"><span className="font-medium text-foreground">First comment: </span>{post.first_comment}</p>}
 
             <section>
               <h4 className="mb-2 text-sm font-semibold">Accounts</h4>
@@ -142,10 +142,10 @@ export function PostDetail({ postId, onOpenChange }) {
                     <div key={t.id} className="flex flex-wrap items-center gap-3 p-3 text-sm">
                       <PlatformIcon platform={t.platform} />
                       <div className="min-w-0 flex-1">
-                        <div className="font-medium">{t.platform === 'instagram' ? '@' : ''}{t.username}</div>
-                        {t.last_error && <div className="text-xs text-destructive">{t.last_error}</div>}
+                        <div className="truncate font-medium">{t.platform === 'instagram' ? '@' : ''}{t.username}</div>
+                        {t.last_error && <div className="text-xs text-destructive [overflow-wrap:anywhere]">{t.last_error}</div>}
                         {t.status === 'retrying' && t.next_attempt_at && <div className="text-xs text-warning">Retrying {relative(t.next_attempt_at)} · attempt {t.attempts}</div>}
-                        {metrics && <div className="mt-1 flex gap-3 text-xs text-muted-foreground">{['views', 'reach', 'likes', 'comments', 'saved'].map((k) => metrics[k] != null && <span key={k}>{compact(metrics[k])} {k}</span>)}</div>}
+                        {metrics && <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">{['views', 'reach', 'likes', 'comments', 'saved'].map((k) => metrics[k] != null && <span key={k}>{compact(metrics[k])} {k}</span>)}</div>}
                       </div>
                       <StatusBadge status={t.status} />
                       {t.permalink && <Button asChild variant="outline" size="sm"><a href={t.permalink} target="_blank" rel="noreferrer"><ExternalLink />Open</a></Button>}
@@ -172,7 +172,7 @@ export function PostDetail({ postId, onOpenChange }) {
                           <span className="font-medium">{l.stage.replace(/_/g, ' ')}</span>
                           <span className="text-xs text-muted-foreground">@{l.username} · try {l.attempt} · {fmtDateTime(l.created_at, tz)}{l.duration_ms != null && ` · ${l.duration_ms} ms`}</span>
                         </div>
-                        {l.message && <p className={cn('text-xs', l.status === 'error' ? 'text-destructive' : 'text-muted-foreground')}>{l.message}</p>}
+                        {l.message && <p className={cn('text-xs [overflow-wrap:anywhere]', l.status === 'error' ? 'text-destructive' : 'text-muted-foreground')}>{l.message}</p>}
                       </li>
                     );
                   })}

@@ -40,20 +40,20 @@ function Conversation({ threadId, tz, canReply, onBack }) {
   const dm = t.kind === 'dm';
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-3 border-b px-4 py-3">
-        <Button variant="ghost" size="icon" className="lg:hidden" onClick={onBack} aria-label="Back to conversations"><ArrowLeft /></Button>
+      <div className="flex items-center gap-3 border-b px-3 py-3 sm:px-4">
+        <Button variant="ghost" size="icon" className="shrink-0 lg:hidden" onClick={onBack} aria-label="Back to conversations"><ArrowLeft /></Button>
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{t.participant_name || (dm ? 'Message' : 'Comment')}</p>
           <p className="truncate text-xs text-muted-foreground">{dm ? 'Direct message' : `Comment on: ${t.post_snippet || 'a post'}`}</p>
         </div>
-        {t.post_permalink && <a href={t.post_permalink} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">Open post<ExternalLink className="size-3" /></a>}
+        {t.post_permalink && <a href={t.post_permalink} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline max-lg:min-h-10">Open post<ExternalLink className="size-3" /></a>}
       </div>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 scrollbar-thin">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 scrollbar-thin sm:p-4">
         {data.messages.map((m) => (
           <div key={m.id} className={cn('flex', m.direction === 'out' && 'justify-end')}>
-            <div className={cn('max-w-[80%] rounded-2xl px-3.5 py-2 text-sm', m.direction === 'out' ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
-              <p className="whitespace-pre-wrap break-words">{m.body || <span className="italic opacity-70">No text</span>}</p>
+            <div className={cn('min-w-0 max-w-[85%] rounded-2xl px-3.5 py-2 text-sm sm:max-w-[80%]', m.direction === 'out' ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
+              <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.body || <span className="italic opacity-70">No text</span>}</p>
               <p className={cn('mt-1 text-[10.5px]', m.direction === 'out' ? 'text-primary-foreground/75' : 'text-muted-foreground')}>
                 {m.direction === 'out' ? (m.sent_by_name ? `${m.sent_by_name} · ` : 'You · ') : m.author_name ? `${m.author_name} · ` : ''}{fmtDateTime(m.sent_at, tz)}
               </p>
@@ -65,8 +65,8 @@ function Conversation({ threadId, tz, canReply, onBack }) {
 
       <div className="border-t p-3">
         {dm && (
-          <p className={cn('mb-2 flex items-center gap-1.5 text-xs', t.can_reply ? 'text-muted-foreground' : 'font-medium text-warning')}>
-            <Clock className="size-3.5" />
+          <p className={cn('mb-2 flex items-start gap-1.5 text-xs', t.can_reply ? 'text-muted-foreground' : 'font-medium text-warning')}>
+            <Clock className="mt-0.5 size-3.5 shrink-0" />
             {t.can_reply ? `You can reply until ${fmtDateTime(t.reply_until, tz)} (24 hours after their last message).`
               : 'The 24-hour reply window has closed. You can answer again when this person next writes.'}
           </p>
@@ -74,7 +74,7 @@ function Conversation({ threadId, tz, canReply, onBack }) {
         {canReply ? (
           <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) send.mutate(); }} className="flex items-end gap-2">
             <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={1000} disabled={!t.can_reply}
-              placeholder={dm ? 'Write a reply…' : 'Reply to this comment…'} className="min-h-[60px] flex-1"
+              placeholder={dm ? 'Write a reply…' : 'Reply to this comment…'} className="min-h-[60px] min-w-0 flex-1"
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim() && t.can_reply) { e.preventDefault(); send.mutate(); } }} />
             <Button type="submit" variant="brand" loading={send.isPending} disabled={!text.trim() || !t.can_reply}><Send />Send</Button>
           </form>
@@ -120,22 +120,25 @@ export default function InboxPage() {
   const unread = (data?.unread?.comment || 0) + (data?.unread?.dm || 0);
   return (
     <div className="min-w-0">
+      {/* On phones an open conversation takes the whole screen, so the reply box stays in view. */}
+      <div className={cn(open && 'max-lg:hidden')}>
       <PageHeader title="Inbox" description="Comments and direct messages from your Facebook Pages and Instagram accounts. Replies are written and sent by your team; nothing is sent automatically."
         actions={<>
           {eligible.length > 1 && (
-            <Select value={accountId} onChange={(e) => { setAccountId(e.target.value); setOpen(null); }} className="w-56">
+            <Select value={accountId} onChange={(e) => { setAccountId(e.target.value); setOpen(null); }} className="min-w-0 max-sm:flex-1 sm:w-56">
               <option value="">All accounts</option>
               {eligible.map((a) => <option key={a.id} value={a.id}>{accountName(a)} · {a.platform === 'facebook' ? 'Facebook' : 'Instagram'}</option>)}
             </Select>
           )}
           {canReply && <Button variant="outline" onClick={() => sync.mutate()} loading={sync.isPending}><RefreshCw />Sync</Button>}
         </>} />
+      </div>
 
-      <Card className="grid h-[calc(100vh-230px)] min-h-[480px] overflow-hidden lg:grid-cols-[360px_minmax(0,1fr)]">
-        <div className={cn('flex min-h-0 flex-col border-r', open && 'max-lg:hidden')}>
+      <Card className={cn('grid h-[calc(100dvh-230px-var(--tabbar-h,0px))] min-h-[420px] grid-cols-1 grid-rows-1 overflow-hidden lg:min-h-[480px] lg:grid-cols-[360px_minmax(0,1fr)]', open && 'max-lg:h-[calc(100dvh-var(--header-h,3.5rem)-var(--tabbar-h,0px)-3rem)] max-lg:min-h-[360px]')}>
+        <div className={cn('flex min-h-0 min-w-0 flex-col lg:border-r', open && 'max-lg:hidden')}>
           <div className="flex items-center justify-between gap-2 border-b p-3">
-            <Segmented value={kind} onChange={(v) => { setKind(v); setOpen(null); }} options={KINDS} />
-            {unread > 0 && <Badge tone="primary">{unread} unread</Badge>}
+            <Segmented value={kind} onChange={(v) => { setKind(v); setOpen(null); }} options={KINDS} className="min-w-0" />
+            {unread > 0 && <Badge tone="primary" className="shrink-0">{unread} unread</Badge>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
             {isLoading && <div className="space-y-2 p-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div>}
@@ -153,8 +156,8 @@ export default function InboxPage() {
                   </span>
                   <span className={cn('block truncate text-xs', t.unread ? 'text-foreground' : 'text-muted-foreground')}>{t.last_text || 'No text'}</span>
                   <span className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    {t.kind === 'dm' ? <Mail className="size-3" /> : <MessageCircle className="size-3" />}{t.kind === 'dm' ? 'Message' : 'Comment'} · {accountName(t)}
-                    {t.unread ? <span className="ml-auto size-2 rounded-full bg-primary" /> : null}
+                    {t.kind === 'dm' ? <Mail className="size-3 shrink-0" /> : <MessageCircle className="size-3 shrink-0" />}<span className="min-w-0 truncate">{t.kind === 'dm' ? 'Message' : 'Comment'} · {accountName(t)}</span>
+                    {t.unread ? <span className="ml-auto size-2 shrink-0 rounded-full bg-primary" /> : null}
                   </span>
                 </span>
               </button>
@@ -168,7 +171,7 @@ export default function InboxPage() {
             )}
           </div>
         </div>
-        <div className={cn('min-h-0', !open && 'max-lg:hidden')}>
+        <div className={cn('min-h-0 min-w-0', !open && 'max-lg:hidden')}>
           {open ? <Conversation threadId={open} tz={tz} canReply={canReply} onBack={() => setOpen(null)} />
             : <div className="grid h-full place-items-center p-8 text-center text-sm text-muted-foreground"><div><MessagesSquare className="mx-auto mb-2 size-6" />Choose a conversation to read and reply.</div></div>}
         </div>

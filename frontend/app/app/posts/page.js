@@ -45,7 +45,7 @@ function Posts() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="max-w-full overflow-x-auto">{TABS.map((t) => <TabsTrigger key={t.label} value={t.value}>{t.label}</TabsTrigger>)}</TabsList>
         </Tabs>
-        <div className="relative sm:w-64">
+        <div className="relative w-full sm:w-64">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search titles and captions" className="pl-9" />
         </div>
@@ -54,20 +54,21 @@ function Posts() {
       <Card className="divide-y overflow-hidden">
         {isLoading && Array.from({ length: 5 }).map((_, i) => <div key={i} className="flex gap-4 p-4"><Skeleton className="size-16" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/3" /></div></div>)}
         {data?.map((p) => (
-          <div key={p.id} className="flex cursor-pointer items-center gap-4 p-4 transition-colors hover:bg-muted/40" onClick={() => setOpen(p.id)}>
-            <Thumb media={p.media} type={p.post_type} className="size-16" />
+          <div key={p.id} className="flex cursor-pointer items-center gap-3 p-3 transition-colors hover:bg-muted/40 sm:gap-4 sm:p-4" onClick={() => setOpen(p.id)}>
+            <Thumb media={p.media} type={p.post_type} className="size-14 sm:size-16" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{postLabel(p) || <span className="italic text-muted-foreground">No caption · {POST_TYPES[p.post_type].label}</span>}</p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3">
                 <StatusBadge status={p.status} />
                 <SourceBadge source={p.source} />
                 <WhenLabel post={p} tz={workspace.timezone} />
                 <Countdown at={p.scheduled_at} status={p.status} />
                 {p.targets.some((t) => t.status === 'retrying') && <span className="text-xs text-warning">Retrying…</span>}
+                <span className="sm:hidden"><AccountChips targets={p.targets} max={2} /></span>
               </div>
             </div>
-            <AccountChips targets={p.targets} />
-            <div onClick={(e) => e.stopPropagation()}><PostMenu post={p} /></div>
+            <div className="hidden sm:block"><AccountChips targets={p.targets} /></div>
+            <div className="-mr-1 shrink-0 sm:mr-0" onClick={(e) => e.stopPropagation()}><PostMenu post={p} /></div>
           </div>
         ))}
         {data && !data.length && (

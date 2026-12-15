@@ -64,7 +64,7 @@ function ChartCard({ title, description, total, totalLabel, loading, className, 
           </div>
         )}
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col">{loading ? <Skeleton className="h-64" /> : children}</CardContent>
+      <CardContent className="flex min-w-0 flex-1 flex-col">{loading ? <Skeleton className="h-64" /> : children}</CardContent>
     </Card>
   );
 }
@@ -141,9 +141,9 @@ export function DashboardCharts({ accounts = [], counts = {}, workspaceId }) {
   const statusData = Object.keys(STATUS_COLOR).map((s) => ({ name: STATUS[s]?.label || s, value: counts[s] || 0, color: STATUS_COLOR[s] })).filter((d) => d.value > 0);
 
   return (
-    <section className="space-y-6">
+    <section className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-lg font-bold tracking-tight">Performance</h2>
           <p className="text-sm text-muted-foreground">Every connected profile, last {days} days.</p>
         </div>
