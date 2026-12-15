@@ -97,7 +97,7 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo, highlight }) {
         </div>
         <Popover>
           <PopoverTrigger asChild><Button variant="ghost" size="icon" className="size-8" aria-label={`About connecting ${n.title}`}><Info /></Button></PopoverTrigger>
-          <PopoverContent className="w-80 space-y-2.5 p-4 text-sm">
+          <PopoverContent className="w-80 max-w-[calc(100vw-2rem)] space-y-2.5 p-4 text-sm">
             <p className="font-semibold">What you get</p>
             <p className="text-muted-foreground">{n.blurb}</p>
             <p className="font-semibold">Before you connect</p>
@@ -111,7 +111,7 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo, highlight }) {
       {unconfigured && (
         <div className="flex gap-2.5 border-y bg-warning/10 px-4 py-2.5 text-xs">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning" />
-          <p>Sign-in isn&apos;t set up on this server yet. Add {n.envVars.map((v, i) => <span key={v}>{i ? ', ' : ''}<code className="rounded bg-muted px-1">{v}</code></span>)} to the API settings.{platform.simulator && ' You can add a demo account meanwhile.'}</p>
+          <p className="min-w-0 [overflow-wrap:anywhere]">Sign-in isn&apos;t set up on this server yet. Add {n.envVars.map((v, i) => <span key={v}>{i ? ', ' : ''}<code className="rounded bg-muted px-1">{v}</code></span>)} to the API settings.{platform.simulator && ' You can add a demo account meanwhile.'}</p>
         </div>
       )}
 
@@ -129,7 +129,7 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo, highlight }) {
                 {n.profileUrl(a)
                   ? <a href={n.profileUrl(a)} target="_blank" rel="noreferrer" className="block truncate text-sm font-bold hover:underline">{name(a)}</a>
                   : <p className="truncate text-sm font-bold">{name(a)}</p>}
-                <p className="truncate text-[11px] text-muted-foreground">{[stats(a), `synced ${a.last_synced_at ? relative(a.last_synced_at) : 'never'}`].filter(Boolean).join(' · ')}</p>
+                <p className="text-[11px] text-muted-foreground sm:truncate">{[stats(a), `synced ${a.last_synced_at ? relative(a.last_synced_at) : 'never'}`].filter(Boolean).join(' · ')}</p>
               </div>
               <div className="flex shrink-0 items-center">
                 <Tip content="Refresh numbers"><Button size="icon" variant="ghost" className="size-8" aria-label={`Refresh ${name(a)}`} onClick={() => sync.mutate(a.id)} loading={sync.isPending && sync.variables === a.id}>{!(sync.isPending && sync.variables === a.id) && <RefreshCw />}</Button></Tip>
@@ -140,15 +140,15 @@ function NetworkCard({ id, platform, accounts, canManage, onDemo, highlight }) {
               </div>
             </div>
             {a.status !== 'active' && (
-              <div className="mt-2 flex items-center gap-2 border-t border-destructive/20 pt-2">
-                <p className="min-w-0 flex-1 text-xs text-destructive">{a.status_message || 'This connection has expired.'}</p>
+              <div className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-destructive/20 pt-2">
+                <p className="min-w-0 grow basis-40 text-xs text-destructive [overflow-wrap:anywhere]">{a.status_message || 'This connection has expired.'}</p>
                 {canManage && <Button size="sm" onClick={() => connect.mutate()} loading={connect.isPending && !connect.variables}>Reconnect</Button>}
               </div>
             )}
           </div>
         ))}
         {accounts && !has && (
-          <div className="grid h-[58px] place-items-center rounded-lg border border-dashed text-xs text-muted-foreground">No {n.title} {noun} connected to this brand</div>
+          <div className="grid min-h-[58px] place-items-center rounded-lg border border-dashed px-3 py-2 text-center text-xs text-muted-foreground">No {n.title} {noun} connected to this brand</div>
         )}
       </div>
 
@@ -263,7 +263,7 @@ function Accounts() {
 
       <Card className="mb-5 flex flex-wrap items-center gap-3 p-4">
         <BrandAvatar brand={workspace} className="size-11 rounded-xl" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 grow basis-40">
           <p className="truncate font-bold">{workspace.name}</p>
           <p className="text-sm text-muted-foreground">{!accounts ? 'Loading connections…' : accounts.length
             ? `${accounts.length} profile${accounts.length === 1 ? '' : 's'} connected across ${networksUsed} network${networksUsed === 1 ? '' : 's'}`

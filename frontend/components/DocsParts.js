@@ -12,7 +12,7 @@ export function DocsGate({ children }) {
       .then((d) => { if (d?.user) setOk(true); else window.location.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`); })
       .catch(() => window.location.replace('/login?next=/docs/api'));
   }, []);
-  if (!ok) return <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>;
+  if (!ok) return <div className="grid min-h-dvh place-items-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>;
   return children;
 }
 
@@ -24,12 +24,12 @@ export function ApiLimitsTable() {
   return (
     <div className="mt-4 overflow-x-auto rounded-xl border">
       <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-semibold">Plan</th><th className="px-3 py-2 font-semibold">Requests per minute, per key</th><th className="px-3 py-2 font-semibold">Requests per month, per brand</th></tr></thead>
+        <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-semibold">Plan</th><th className="min-w-[8rem] px-3 py-2 font-semibold">Requests per minute, per key</th><th className="min-w-[8rem] px-3 py-2 font-semibold">Requests per month, per brand</th></tr></thead>
         <tbody className="divide-y">
           {!plans && <tr><td colSpan={3} className="px-3 py-4 text-center text-muted-foreground">Loading…</td></tr>}
           {plans?.map((p) => (
             <tr key={p.id}>
-              <td className="px-3 py-2 font-semibold">{p.name}</td>
+              <td className="whitespace-nowrap px-3 py-2 font-semibold">{p.name}</td>
               {p.api?.perMonth ? <><td className="px-3 py-2 tabular-nums">{n(p.api.perMinute)}</td><td className="px-3 py-2 tabular-nums">{n(p.api.perMonth)}</td></> : <td colSpan={2} className="px-3 py-2 text-muted-foreground">No API access</td>}
             </tr>
           ))}

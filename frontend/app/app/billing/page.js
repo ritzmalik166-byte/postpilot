@@ -53,7 +53,7 @@ export default function BillingPage() {
       {isLoading ? <Skeleton className="h-28" /> : (
         <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><BadgeCheck className="size-5" /></span>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <p className="text-sm text-muted-foreground">Current plan</p>
             <p className="font-display text-2xl font-extrabold capitalize">{current?.name || data.plan}</p>
             <p className="text-sm text-muted-foreground">
@@ -66,16 +66,16 @@ export default function BillingPage() {
       )}
 
       {data && !data.configured && (
-        <Card className="flex items-start gap-3 border-amber-500/40 bg-amber-500/5 p-4 text-sm">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />
-          <p><b>Online payment is not switched on yet.</b> To upgrade now, write to <a className="text-primary underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.</p>
+        <Card className="flex items-start gap-3 border-warning/40 bg-warning/10 p-4 text-sm">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
+          <p className="min-w-0 [overflow-wrap:anywhere]"><b>Online payment is not switched on yet.</b> To upgrade now, write to <a className="text-primary underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.</p>
         </Card>
       )}
 
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <PlanCards plans={data?.plans} gstRate={data?.gstRate} current={data?.plan} action={data ? action : undefined} />
-        <p className="mt-6 flex flex-wrap items-center justify-center gap-x-2 text-center text-sm text-muted-foreground">
-          <Mail className="size-4" />Need more than Agency, or an invoice in your company name? Write to <a className="text-primary underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.
+        <p className="mt-6 text-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          <Mail className="mr-2 inline size-4 align-[-3px]" />Need more than Agency, or an invoice in your company name? Write to <a className="text-primary underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.
         </p>
         <p className="mt-2 text-center text-xs text-muted-foreground">Payments are handled by Razorpay. Rupee prices add 18% GST at checkout; dollar prices have no added tax. Buying the same plan again adds time after your current period; a different plan starts today and replaces the current one.</p>
       </Card>

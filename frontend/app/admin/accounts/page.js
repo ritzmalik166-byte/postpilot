@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, PageHeader, Select } from '@/components/ui';
+import { Badge, Select } from '@/components/ui';
 import { PlatformIcon } from '@/components/brand';
-import { DataTable, Pager, SearchBox, Toolbar, useAdminList, useDebounced, when } from '@/components/admin/kit';
+import { PageHeader, DataTable, Pager, SearchBox, Toolbar, useAdminList, useDebounced, when } from '@/components/admin/kit';
 
 const TONE = { active: 'success', expired: 'warning', error: 'destructive' };
 
@@ -21,7 +21,7 @@ export default function AdminAccounts() {
       <div className="flex items-center gap-3">
         {a.avatar_url ? <img src={a.avatar_url} alt="" className="size-8 rounded-full object-cover" /> : <PlatformIcon platform={a.platform} />}
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 font-medium"><PlatformIcon platform={a.platform} size="sm" className="size-4" />@{a.username}</div>
+          <div className="flex items-center gap-1.5 font-medium"><PlatformIcon platform={a.platform} size="sm" className="size-4" /><span className="truncate">@{a.username}</span></div>
           <div className="truncate text-xs text-muted-foreground">{a.display_name}{a.account_type ? ` · ${a.account_type}` : ''}</div>
         </div>
       </div>
@@ -29,7 +29,7 @@ export default function AdminAccounts() {
     { key: 'workspace_name', label: 'Workspace' },
     { key: 'status', label: 'Status', render: (a) => (
       <div className="max-w-xs">
-        <div className="flex gap-1"><Badge tone={TONE[a.status]}>{a.status}</Badge>{a.is_simulated ? <Badge>demo</Badge> : null}</div>
+        <div className="flex flex-wrap gap-1"><Badge tone={TONE[a.status]}>{a.status}</Badge>{a.is_simulated ? <Badge>demo</Badge> : null}</div>
         {a.status_message && <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{a.status_message}</div>}
       </div>
     ) },
@@ -40,13 +40,13 @@ export default function AdminAccounts() {
 
   return (
     <div>
-      <PageHeader title="Social accounts" description="Every connected Instagram and YouTube account across all workspaces. Expired accounts must be reconnected by the workspace from its Accounts page." />
+      <PageHeader title="Social accounts" description="Every connected social account across all workspaces. Expired accounts must be reconnected by the workspace from its Accounts page." />
       <Toolbar>
         <SearchBox value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Username or workspace" />
-        <Select value={platform} onChange={reset(setPlatform)} className="sm:w-40">
-          <option value="">All platforms</option><option value="instagram">Instagram</option><option value="youtube">YouTube</option>
+        <Select value={platform} onChange={reset(setPlatform)} className="w-full sm:w-40 sm:shrink-0">
+          <option value="">All platforms</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="linkedin">LinkedIn</option><option value="youtube">YouTube</option>
         </Select>
-        <Select value={status} onChange={reset(setStatus)} className="sm:w-40">
+        <Select value={status} onChange={reset(setStatus)} className="w-full sm:w-40 sm:shrink-0">
           <option value="">Any status</option><option value="active">Active</option><option value="expired">Expired</option><option value="error">Error</option>
         </Select>
       </Toolbar>

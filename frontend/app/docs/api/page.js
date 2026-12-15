@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Logo } from '@/components/brand';
 import { LEGAL } from '@/components/LegalPage';
 import { DocsGate, ApiLimitsTable } from '@/components/DocsParts';
+import { ThemeToggle } from '@/components/theme';
 
 export const metadata = { title: 'API documentation', description: 'Connect your website, CRM or app to PostPilot with the REST API.' };
 
@@ -13,14 +14,14 @@ const NAV = [
   ['media', 'Media'], ['analytics', 'Analytics'], ['changes', 'Versions and support'],
 ];
 
-const Code = ({ children }) => <pre className="overflow-x-auto rounded-xl border bg-[#0f172a] p-4 text-[13px] leading-6 text-slate-100"><code>{children}</code></pre>;
+const Code = ({ children }) => <pre className="max-w-full overflow-x-auto rounded-xl border bg-[#0f172a] p-3 text-xs leading-6 text-slate-100 dark:border-white/10 sm:p-4 sm:text-[13px]"><code>{children}</code></pre>;
 const Method = ({ m }) => <span className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${m === 'GET' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-violet-500/15 text-violet-600 dark:text-violet-400'}`}>{m}</span>;
 
 function Endpoint({ id, method, path, title, access, children }) {
   return (
     <section id={id} className="scroll-mt-24 border-t pt-10">
       <h2 className="font-display text-xl font-bold">{title}</h2>
-      <p className="mt-2 flex flex-wrap items-center gap-2 font-mono text-sm"><Method m={method} /><span>{path}</span>
+      <p className="mt-2 flex flex-wrap items-center gap-2 font-mono text-sm"><Method m={method} /><span className="break-all">{path}</span>
         <span className="rounded-md border px-2 py-0.5 font-sans text-xs text-muted-foreground">{access === 'write' ? 'Needs a read and write key' : 'Any key'}</span>
       </p>
       <div className="mt-4 space-y-4">{children}</div>
@@ -35,7 +36,7 @@ function Params({ rows }) {
         <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-semibold">Field</th><th className="px-3 py-2 font-semibold">Type</th><th className="px-3 py-2 font-semibold">What it does</th></tr></thead>
         <tbody className="divide-y">
           {rows.map(([name, type, what]) => (
-            <tr key={name}><td className="whitespace-nowrap px-3 py-2 font-mono text-[13px]">{name}</td><td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{type}</td><td className="px-3 py-2">{what}</td></tr>
+            <tr key={name}><td className="min-w-[9rem] px-3 py-2 align-top font-mono text-[13px] sm:whitespace-nowrap">{name}</td><td className="whitespace-nowrap px-3 py-2 align-top text-muted-foreground">{type}</td><td className="min-w-[14rem] px-3 py-2 align-top">{what}</td></tr>
           ))}
         </tbody>
       </table>
@@ -46,24 +47,24 @@ function Params({ rows }) {
 export default function ApiDocsPage() {
   return (
     <DocsGate>
-    <div className="min-h-screen bg-background">
+    <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur">
-        <div className="container flex h-16 items-center justify-between">
-          <div className="flex items-center gap-3"><Logo /><span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">API v1</span></div>
-          <div className="flex items-center gap-5 text-sm font-semibold"><Link href="/app/billing" className="text-muted-foreground hover:text-foreground">Plans</Link><Link href="/app/integrations" className="text-primary hover:underline">Get an API key</Link></div>
+        <div className="container flex h-14 items-center justify-between gap-3 sm:h-16">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3"><Logo collapsed className="sm:hidden" /><Logo className="hidden sm:flex" /><span className="whitespace-nowrap rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">API v1</span></div>
+          <div className="flex min-w-0 items-center gap-3 text-sm font-semibold sm:gap-5"><Link href="/app/billing" className="hidden text-muted-foreground hover:text-foreground min-[400px]:inline">Plans</Link><Link href="/app/integrations" className="whitespace-nowrap text-primary hover:underline">Get an API key</Link><ThemeToggle /></div>
         </div>
       </header>
 
-      <div className="container grid gap-10 py-10 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <nav className="hidden lg:block">
-          <div className="sticky top-24 space-y-1 text-sm">
-            {NAV.map(([id, label]) => <a key={id} href={`#${id}`} className="block rounded-md px-3 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">{label}</a>)}
+      <div className="container grid grid-cols-1 gap-6 py-6 sm:py-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
+        <nav aria-label="On this page" className="-mx-4 min-w-0 overflow-x-auto px-4 scrollbar-none lg:mx-0 lg:overflow-visible lg:px-0">
+          <div className="flex w-max gap-2 text-sm lg:sticky lg:top-24 lg:block lg:w-auto lg:space-y-1">
+            {NAV.map(([id, label]) => <a key={id} href={`#${id}`} className="block whitespace-nowrap rounded-full border bg-card px-3 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground lg:whitespace-normal lg:rounded-md lg:border-0 lg:bg-transparent">{label}</a>)}
           </div>
         </nav>
 
-        <main className="min-w-0 max-w-3xl space-y-10 text-[15px] leading-7 [&_code]:font-mono [&_p_code]:rounded [&_p_code]:bg-muted [&_p_code]:px-1.5 [&_p_code]:py-0.5 [&_p_code]:text-[13px] [&_li_code]:rounded [&_li_code]:bg-muted [&_li_code]:px-1.5 [&_li_code]:py-0.5 [&_li_code]:text-[13px] [&_td_code]:text-[13px]">
+        <main className="min-w-0 max-w-3xl space-y-10 text-[15px] leading-7 [&_li]:break-words [&_p]:break-words [&_code]:font-mono [&_p_code]:rounded [&_p_code]:bg-muted [&_p_code]:px-1.5 [&_p_code]:py-0.5 [&_p_code]:text-[13px] [&_li_code]:rounded [&_li_code]:bg-muted [&_li_code]:px-1.5 [&_li_code]:py-0.5 [&_li_code]:text-[13px] [&_td_code]:text-[13px]">
           <section id="start" className="scroll-mt-24">
-            <h1 className="font-display text-3xl font-extrabold tracking-tight">PostPilot API</h1>
+            <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">PostPilot API</h1>
             <p className="mt-3 text-muted-foreground">Use the API to connect your own website, CRM or app to PostPilot. You can read your connected profiles, posts and results, and create drafts or scheduled posts.</p>
             <ol className="mt-5 list-decimal space-y-2 pl-6">
               <li>The API comes with every paid plan. If your brand is on Free, upgrade it under <Link href="/app/billing" className="text-primary underline">Plans &amp; billing</Link>.</li>
@@ -225,9 +226,9 @@ export default function ApiDocsPage() {
 
           <section id="media" className="scroll-mt-24 border-t pt-10">
             <h2 className="font-display text-xl font-bold">Media</h2>
-            <p className="mt-2 flex flex-wrap items-center gap-2 font-mono text-sm"><Method m="GET" /><span>/media</span><span className="rounded-md border px-2 py-0.5 font-sans text-xs text-muted-foreground">Any key</span></p>
+            <p className="mt-2 flex flex-wrap items-center gap-2 font-mono text-sm"><Method m="GET" /><span className="break-all">/media</span><span className="rounded-md border px-2 py-0.5 font-sans text-xs text-muted-foreground">Any key</span></p>
             <p className="mt-3">Files in the brand&apos;s media library, newest first. Takes <code>limit</code> and <code>offset</code> like List posts.</p>
-            <p className="mt-6 flex flex-wrap items-center gap-2 font-mono text-sm"><Method m="POST" /><span>/media</span><span className="rounded-md border px-2 py-0.5 font-sans text-xs text-muted-foreground">Needs a read and write key</span></p>
+            <p className="mt-6 flex flex-wrap items-center gap-2 font-mono text-sm"><Method m="POST" /><span className="break-all">/media</span><span className="rounded-md border px-2 py-0.5 font-sans text-xs text-muted-foreground">Needs a read and write key</span></p>
             <p className="mt-3">Adds a file to the library from a public link, so you can reuse it in several posts.</p>
             <div className="mt-4"><Params rows={[['url', 'text', 'Required. Public link to an image or video.'], ['name', 'text', 'File name to show in the library.']]} /></div>
             <div className="mt-4"><Code>{`{ "data": { "id": 78, "kind": "image", "url": "https://...", "width": 1080, "height": 1080, "name": "banner.jpg" } }`}</Code></div>

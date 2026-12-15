@@ -41,15 +41,15 @@ export default function GridPage() {
       <PageHeader title="Grid planner" description="See how your profile grid will look before posts go live."
         actions={<>
           <label className="flex items-center gap-2 text-sm text-muted-foreground"><Switch checked={showDrafts} onCheckedChange={setShowDrafts} />Include drafts</label>
-          {accounts?.length > 1 && <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-48">{accounts.map((a) => <option key={a.id} value={a.id}>@{a.username}</option>)}</Select>}
+          {accounts?.length > 1 && <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-full sm:w-48">{accounts.map((a) => <option key={a.id} value={a.id}>@{a.username}</option>)}</Select>}
         </>} />
 
       <div className="mx-auto max-w-[480px] overflow-hidden rounded-3xl border bg-card shadow-xl">
         {account && (
-          <div className="flex items-center gap-5 p-5">
-            <span className="rounded-full bg-ig-gradient p-[3px]"><Avatar src={account.avatar_url} name={account.username} className="size-20 border-4 border-card" /></span>
-            <div className="flex-1">
-              <p className="font-semibold">{account.username}</p>
+          <div className="flex items-center gap-3 p-4 xs:gap-5 xs:p-5">
+            <span className="rounded-full bg-ig-gradient p-[3px]"><Avatar src={account.avatar_url} name={account.username} className="size-16 border-4 border-card xs:size-20" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{account.username}</p>
               <div className="mt-2 grid grid-cols-3 text-center text-sm">
                 <div><div className="font-semibold">{compact(account.media_count)}</div><div className="text-xs text-muted-foreground">posts</div></div>
                 <div><div className="font-semibold">{compact(account.followers_count)}</div><div className="text-xs text-muted-foreground">followers</div></div>
@@ -68,7 +68,7 @@ export default function GridPage() {
                 {m && (m.kind === 'video' ? <video src={`${m.url}#t=0.5`} muted preload="metadata" className="size-full object-cover" /> : <img src={m.url} alt="" loading="lazy" className="size-full object-cover" />)}
                 {p.post_type !== 'feed' && <PostTypeIcon type={p.post_type} className="absolute right-1.5 top-1.5 size-4 text-white drop-shadow" />}
                 {queued && (
-                  <span className={cn('absolute inset-x-0 bottom-0 flex items-center gap-1 px-1.5 py-1 text-[10px] font-medium text-white', p.status === 'draft' ? 'bg-black/55' : 'bg-primary/85')}>
+                  <span className={cn('absolute inset-x-0 bottom-0 flex items-center gap-1 truncate px-1.5 py-1 text-[10px] font-medium text-white', p.status === 'draft' ? 'bg-black/55' : 'bg-primary/85')}>
                     {p.status === 'draft' ? <FileEdit className="size-3" /> : <Clock className="size-3" />}
                     {p.scheduled_at ? fmtDateTime(p.scheduled_at, workspace.timezone) : 'Draft'}
                   </span>

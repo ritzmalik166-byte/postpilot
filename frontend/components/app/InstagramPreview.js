@@ -34,14 +34,14 @@ export function InstagramPreview({ account, postType, media = [], caption, first
 
   if (postType === 'reel' || postType === 'story') {
     return (
-      <div className="mx-auto w-full max-w-[290px] overflow-hidden rounded-[2rem] border-[6px] border-foreground/90 bg-black shadow-2xl">
+      <div className="mx-auto w-full max-w-[290px] overflow-hidden rounded-[2rem] border-[6px] border-neutral-900 bg-black shadow-2xl dark:border-neutral-700">
         <div className="relative aspect-[9/16] text-white">
-          <Media item={media[0]} className="absolute inset-0 size-full" />
+          <Media item={media[0]} className="absolute inset-0 size-full bg-neutral-900 text-neutral-500" />
           <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/60" />
           {postType === 'story' ? (
             <div className="absolute inset-x-3 top-3">
               <div className="h-0.5 rounded bg-white/40"><div className="h-full w-1/3 rounded bg-white" /></div>
-              <div className="mt-2 flex items-center gap-2 text-xs font-semibold"><Avatar src={account?.avatar_url} name={username} className="size-7" />{username}<span className="font-normal opacity-70">now</span></div>
+              <div className="mt-2 flex min-w-0 items-center gap-2 text-xs font-semibold"><Avatar src={account?.avatar_url} name={username} className="size-7" /><span className="truncate">{username}</span><span className="shrink-0 font-normal opacity-70">now</span></div>
             </div>
           ) : (
             <>
@@ -49,8 +49,8 @@ export function InstagramPreview({ account, postType, media = [], caption, first
                 <Heart /><MessageCircle /><Send /><MoreHorizontal />
               </div>
               <div className="absolute inset-x-3 bottom-3 space-y-2 pr-10 text-xs">
-                <div className="flex items-center gap-2 font-semibold"><Avatar src={account?.avatar_url} name={username} className="size-7" />{username}<span className="rounded border border-white/60 px-1.5 py-0.5 text-[10px]">Follow</span></div>
-                <p className="line-clamp-2 opacity-95">{caption}</p>
+                <div className="flex min-w-0 items-center gap-2 font-semibold"><Avatar src={account?.avatar_url} name={username} className="size-7" /><span className="truncate">{username}</span><span className="shrink-0 rounded border border-white/60 px-1.5 py-0.5 text-[10px]">Follow</span></div>
+                <p className="line-clamp-2 break-words opacity-95">{caption}</p>
                 <div className="flex items-center gap-1 opacity-80"><Music2 className="size-3" />Original audio</div>
               </div>
             </>
@@ -61,11 +61,11 @@ export function InstagramPreview({ account, postType, media = [], caption, first
   }
 
   return (
-    <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-2xl border bg-card shadow-xl">
+    <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-xl">
       <div className="flex items-center gap-2 px-3 py-2.5">
-        <span className="rounded-full bg-ig-gradient p-[2px]"><Avatar src={account?.avatar_url} name={username} className="size-7 border-2 border-card" /></span>
-        <span className="text-[13px] font-semibold">{username}</span>
-        <MoreHorizontal className="ml-auto size-4" />
+        <span className="shrink-0 rounded-full bg-ig-gradient p-[2px]"><Avatar src={account?.avatar_url} name={username} className="size-7 border-2 border-card" /></span>
+        <span className="min-w-0 truncate text-[13px] font-semibold">{username}</span>
+        <MoreHorizontal className="ml-auto size-4 shrink-0" />
       </div>
       <div className="relative aspect-[4/5] bg-muted">
         <Media item={media[i]} className="absolute inset-0 size-full" />
@@ -87,7 +87,7 @@ export function InstagramPreview({ account, postType, media = [], caption, first
         </div>
         <p className="text-[13px] font-semibold">1,024 likes</p>
         <Caption username={username} text={caption} />
-        {firstComment && <p className="text-[13px] text-muted-foreground"><span className="font-semibold text-foreground">{username} </span>{firstComment.slice(0, 80)}{firstComment.length > 80 ? '…' : ''}</p>}
+        {firstComment && <p className="break-words text-[13px] text-muted-foreground"><span className="font-semibold text-foreground">{username} </span>{firstComment.slice(0, 80)}{firstComment.length > 80 ? '…' : ''}</p>}
         <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Just now</p>
       </div>
     </div>

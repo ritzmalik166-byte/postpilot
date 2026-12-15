@@ -48,14 +48,14 @@ export default function AdsPage() {
       <PageHeader title="Ads reporting" description="Spend and results of your Meta (Facebook and Instagram) ad campaigns. Read only: PostPilot never creates or changes ads."
         actions={<>
           {accounts.data?.length > 1 && (
-            <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-64">
+            <Select value={account?.id} onChange={(e) => setAccountId(e.target.value)} className="w-full sm:w-64">
               {accounts.data.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.id})</option>)}
             </Select>
           )}
-          <Select value={preset} onChange={(e) => setPreset(e.target.value)} className="w-40">{PRESETS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
+          <Select value={preset} onChange={(e) => setPreset(e.target.value)} className="w-full sm:w-40">{PRESETS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
         </>} />
 
-      {report.error && <div className="flex gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm"><Info className="mt-0.5 size-4 shrink-0 text-warning" />{report.error.message}</div>}
+      {report.error && <div className="flex gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm"><Info className="mt-0.5 size-4 shrink-0 text-warning" /><span className="min-w-0 break-words">{report.error.message}</span></div>}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {accounts.isLoading || report.isLoading ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[104px]" />) : (
@@ -73,31 +73,33 @@ export default function AdsPage() {
           <CardTitle>Campaigns</CardTitle>
           <CardDescription>{account ? `${account.name} · ${PRESETS.find(([v]) => v === preset)?.[1]} · sorted by spend` : 'Loading ad account…'}</CardDescription>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent className="min-w-0">
           {report.isLoading && <Skeleton className="h-40" />}
           {report.data && (
-            <table className="w-full min-w-[760px] text-sm">
+            <div className="-mx-5 overflow-x-auto scrollbar-thin">
+            <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="py-2 pr-3 font-medium">Campaign</th><th className="px-3 py-2 font-medium">Status</th>
-                  {['Spent', 'Impressions', 'Reach', 'Clicks', 'CTR', 'CPC'].map((h) => <th key={h} className="px-3 py-2 text-right font-medium">{h}</th>)}
+                  <th className="sticky left-0 z-10 bg-card py-2 pl-5 pr-3 font-medium">Campaign</th><th className="px-3 py-2 font-medium">Status</th>
+                  {['Spent', 'Impressions', 'Reach', 'Clicks', 'CTR', 'CPC'].map((h) => <th key={h} className="px-3 py-2 text-right font-medium last:pr-5">{h}</th>)}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {report.data.campaigns.map((c) => (
                   <tr key={c.id}>
-                    <td className="max-w-[320px] py-2.5 pr-3"><p className="truncate font-medium">{c.name}</p><p className="text-xs text-muted-foreground">{String(c.objective || '').replace(/^OUTCOME_/, '').toLowerCase()}</p></td>
+                    <td className="sticky left-0 z-10 max-w-[150px] bg-card py-2.5 pl-5 pr-3 shadow-[1px_0_0_hsl(var(--border))] sm:max-w-[240px] lg:max-w-[320px] lg:shadow-none"><p className="truncate font-medium" title={c.name}>{c.name}</p><p className="truncate text-xs text-muted-foreground">{String(c.objective || '').replace(/^OUTCOME_/, '').toLowerCase()}</p></td>
                     <td className="px-3 py-2.5"><Badge tone={STATUS_TONE[c.status] || 'outline'} className="capitalize">{String(c.status || '').toLowerCase().replace(/_/g, ' ')}</Badge></td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{money(c.spend)}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{c.impressions.toLocaleString('en-IN')}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{c.reach.toLocaleString('en-IN')}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{c.clicks.toLocaleString('en-IN')}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{ratio(c.ctr)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{money(c.cpc)}</td>
+                    <td className="py-2.5 pl-3 pr-5 text-right tabular-nums">{money(c.cpc)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           )}
           {report.data && !report.data.campaigns.length && <p className="py-6 text-center text-sm text-muted-foreground">This ad account has no campaigns.</p>}
         </CardContent>

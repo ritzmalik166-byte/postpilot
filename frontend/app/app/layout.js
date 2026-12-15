@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard, PenSquare, CalendarDays, ListChecks, LayoutGrid, Images, BarChart3, Link2, ScrollText, Settings,
-  Bell, Moon, Sun, LogOut, ChevronsUpDown, Plus, Check, Menu, X, Loader2, Plug, ShieldCheck, Ban, Search,
+  Bell, LogOut, Home, ChevronsUpDown, Plus, Check, Menu, X, Loader2, Plug, ShieldCheck, Ban, Search,
   PanelLeftClose, PanelLeftOpen, ChevronRight, ArrowLeft, CalendarClock, UserRound, MessagesSquare, Megaphone, CreditCard, Braces, SlidersHorizontal,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -16,6 +16,7 @@ import { relative } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { Logo, PlatformIcon, PLATFORM_NAMES } from '@/components/brand';
 import { AddBrandDialog, BrandAvatar } from '@/components/app/BrandParts';
+import { ThemeToggle } from '@/components/theme';
 import {
   Avatar, Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
   Popover, PopoverTrigger, PopoverContent, Input, Tip,
@@ -49,18 +50,6 @@ const CHANNELS = ['instagram', 'facebook', 'linkedin', 'youtube'];
 const EXTRA_TITLES = { '/app/compose': 'Create post', '/app/profile': 'My profile' };
 const isActive = (href, pathname) => (href === '/app' ? pathname === '/app' : pathname.startsWith(href));
 
-function ThemeToggle() {
-  const [dark, setDark] = useState(false);
-  useEffect(() => setDark(document.documentElement.classList.contains('dark')), []);
-  const toggle = () => {
-    const next = !dark;
-    document.documentElement.classList.toggle('dark', next);
-    try { localStorage.setItem('pp_theme', next ? 'dark' : 'light'); } catch { /* ignore */ }
-    setDark(next);
-  };
-  return <Tip content={dark ? 'Light mode' : 'Dark mode'} side="bottom"><Button variant="ghost" size="icon" onClick={toggle} aria-label="Toggle theme">{dark ? <Sun /> : <Moon />}</Button></Tip>;
-}
-
 function Notifications({ workspaceId }) {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ['notifications', workspaceId], queryFn: () => api('/notifications'), refetchInterval: 30_000 });
@@ -89,17 +78,17 @@ function Notifications({ workspaceId }) {
           {data?.unread > 0 && <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white ring-2 ring-card">{data.unread}</span>}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-96">
+      <PopoverContent className="w-[min(24rem,calc(100vw-1rem))]">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <span className="text-sm font-bold">Notifications</span>
           {data?.unread > 0 && <span className="text-xs font-medium text-primary">{data.unread} new</span>}
         </div>
-        <div className="max-h-[420px] overflow-y-auto overscroll-contain scrollbar-thin">
+        <div className="max-h-[min(420px,60dvh)] overflow-y-auto overscroll-contain scrollbar-thin">
           {data?.notifications?.length ? data.notifications.map((n) => (
             <Link key={n.id} href={n.link || '#'} className={cn('flex gap-3 border-b px-4 py-3 text-sm last:border-0 hover:bg-muted/60', !n.read_at && 'bg-accent/50')}>
               <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', tone[n.level])} />
               <span className="min-w-0">
-                <span className="block font-semibold">{n.title}</span>
+                <span className="block font-semibold [overflow-wrap:anywhere]">{n.title}</span>
                 {n.body && <span className="block truncate text-xs text-muted-foreground">{n.body}</span>}
                 <span className="text-[11px] text-muted-foreground">{relative(n.created_at)}</span>
               </span>
@@ -151,7 +140,7 @@ function BrandSwitcher({ workspaces, workspace, onSwitch, collapsed }) {
           </button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-72 p-0">
+      <DropdownMenuContent align="start" className="w-72 overflow-hidden p-0">
         <div className="border-b p-2">
           <div className="relative"><Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="Search brands" className="h-8 pl-8" autoFocus />
@@ -184,7 +173,7 @@ function BrandSwitcher({ workspaces, workspace, onSwitch, collapsed }) {
   );
 }
 
-const navLink = (active, collapsed) => cn('group relative flex items-center gap-3 rounded-lg py-2 text-[13.5px] font-semibold transition-colors',
+const navLink = (active, collapsed) => cn('group relative flex items-center gap-3 rounded-lg py-2 text-[13.5px] font-semibold transition-colors max-lg:min-h-11 max-lg:text-sm',
   collapsed ? 'justify-center px-0' : 'px-3',
   active ? 'bg-nav-active text-primary' : 'text-sidebar-foreground hover:bg-muted hover:text-foreground');
 const SectionLabel = ({ children, collapsed }) => (collapsed
@@ -262,14 +251,15 @@ function NavItem({ item, pathname, collapsed }) {
   );
 }
 
-function Sidebar({ ctx, workspace, pathname, collapsed, setCollapsed, mobile }) {
+function Sidebar({ ctx, workspace, pathname, collapsed, setCollapsed, mobile, onClose }) {
   return (
-    <div className="flex h-full flex-col bg-sidebar">
-      <div className={cn('flex h-16 shrink-0 items-center border-b px-4', collapsed ? 'justify-center' : 'justify-between')}>
+    <div className={cn('flex h-full flex-col bg-sidebar', mobile && 'pb-safe pt-safe')}>
+      <div className={cn('flex h-14 shrink-0 items-center border-b px-4 lg:h-16', collapsed ? 'justify-center' : 'justify-between')}>
         <Logo href="/app" collapsed={collapsed} />
         {!collapsed && !mobile && (
           <Tip content="Collapse menu" side="right"><Button variant="ghost" size="icon" className="size-8" onClick={() => setCollapsed(true)} aria-label="Collapse menu"><PanelLeftClose /></Button></Tip>
         )}
+        {mobile && <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close menu"><X /></Button>}
       </div>
 
       <div className={cn('space-y-3 p-3', collapsed && 'px-2')}>
@@ -308,6 +298,42 @@ function Sidebar({ ctx, workspace, pathname, collapsed, setCollapsed, mobile }) 
   );
 }
 
+/** Phones and tablets: the everyday destinations along the bottom edge, within thumb reach, like a native app. */
+const TABS = [
+  { href: '/app', label: 'Home', icon: Home },
+  { href: '/app/calendar', label: 'Planner', icon: CalendarDays },
+  null, // the Create button sits in the middle
+  { href: '/app/posts', label: 'Posts', icon: ListChecks },
+];
+function BottomTabs({ pathname, onMenu, menuOpen }) {
+  const tab = 'relative flex h-[3.75rem] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold outline-none transition-colors focus-visible:text-primary md:text-xs';
+  const pill = (active) => cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-300 md:w-14', active && 'bg-nav-active');
+  return (
+    <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 shadow-[0_-4px_20px_rgb(16_24_40/0.06)] backdrop-blur-md dark:shadow-[0_-8px_24px_rgb(0_0_0/0.45)] lg:hidden">
+      <ul className="mx-auto grid max-w-xl grid-cols-5 md:max-w-2xl">
+        {TABS.map((t) => (t ? (
+          <li key={t.href}>
+            <Link href={t.href} aria-current={isActive(t.href, pathname) ? 'page' : undefined} className={cn(tab, isActive(t.href, pathname) ? 'text-primary' : 'text-muted-foreground')}>
+              <span className={pill(isActive(t.href, pathname))}><t.icon className={cn('size-5', isActive(t.href, pathname) && 'stroke-[2.4]')} /></span>{t.label}
+            </Link>
+          </li>
+        ) : (
+          <li key="create" className="flex items-start justify-center">
+            <Link href="/app/compose" aria-label="Create post" className="-mt-4 grid size-[3.25rem] place-items-center rounded-2xl bg-brand-gradient text-white shadow-lg shadow-fuchsia-600/30 ring-4 ring-card transition active:scale-95 focus-visible:outline-none focus-visible:ring-primary/50">
+              <Plus className="size-6" strokeWidth={2.6} />
+            </Link>
+          </li>
+        )))}
+        <li>
+          <button type="button" onClick={onMenu} aria-expanded={menuOpen} className={cn(tab, 'text-muted-foreground')}>
+            <span className={pill(false)}><Menu className="size-5" /></span>Menu
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
 export default function AppLayout({ children }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -317,7 +343,17 @@ export default function AppLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsedState] = useState(false);
 
-  useEffect(() => { try { setCollapsedState(localStorage.getItem('pp_nav') === 'collapsed'); } catch { /* ignore */ } }, []);
+  // A saved choice wins; without one the menu follows the screen: icon rail on small laptops (< 1280px), full above.
+  useEffect(() => {
+    let saved = null;
+    try { saved = localStorage.getItem('pp_nav'); } catch { /* ignore */ }
+    if (saved) { setCollapsedState(saved === 'collapsed'); return undefined; }
+    const mq = window.matchMedia('(max-width: 1279px)');
+    const sync = () => setCollapsedState(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
   const setCollapsed = (v) => { setCollapsedState(v); try { localStorage.setItem('pp_nav', v ? 'collapsed' : 'open'); } catch { /* ignore */ } };
 
   useEffect(() => {
@@ -335,6 +371,15 @@ export default function AppLayout({ children }) {
   }, [data]);
 
   useEffect(() => setMobileOpen(false), [pathname]);
+  // Phone menu open: freeze the page behind it, and let Escape close it.
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape') setMobileOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
+  }, [mobileOpen]);
 
   const workspace = data?.workspaces?.find((w) => w.id === wsId);
   const logout = useMutation({
@@ -351,55 +396,58 @@ export default function AppLayout({ children }) {
 
   if (isLoading || !ctx) {
     return (
-      <div className="grid min-h-screen place-items-center">
+      <div className="grid min-h-dvh place-items-center">
         <div className="flex flex-col items-center gap-3"><Logo href="/app" /><Loader2 className="size-5 animate-spin text-primary" /></div>
       </div>
     );
   }
 
   const section = EXTRA_TITLES[pathname] || [...NAV_TOP, ...NAV].find((n) => n.href && isActive(n.href, pathname))?.label || 'Summary';
+  // Phones and tablets get a tab bar along the bottom edge. The composer has its own action bar there instead.
+  const tabbar = pathname !== '/app/compose';
   const today = new Intl.DateTimeFormat('en-IN', { timeZone: workspace.timezone, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date());
 
   return (
     <SessionContext.Provider value={ctx}>
-      <div className="flex min-h-screen">
-        <aside className={cn('sticky top-0 hidden h-screen shrink-0 border-r transition-[width] duration-200 lg:block', collapsed ? 'w-[76px]' : 'w-[260px]')}>
+      <div className={cn('flex min-h-dvh', tabbar && 'has-tabbar')}>
+        <aside className={cn('sticky top-0 hidden h-dvh shrink-0 border-r transition-[width] duration-200 lg:block', collapsed ? 'w-[76px]' : 'w-[260px]')}>
           <Sidebar ctx={ctx} workspace={workspace} pathname={pathname} collapsed={collapsed} setCollapsed={setCollapsed} />
         </aside>
         {mobileOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <div className="absolute inset-0 bg-navy-900/50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-            <aside className="absolute inset-y-0 left-0 w-[280px] border-r shadow-2xl animate-in slide-in-from-left">
-              <Sidebar ctx={ctx} workspace={workspace} pathname={pathname} collapsed={false} setCollapsed={() => {}} mobile />
+          <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+            <div className="absolute inset-0 bg-navy-900/50 backdrop-blur-sm animate-in fade-in-0 dark:bg-black/70" onClick={() => setMobileOpen(false)} />
+            <aside className="absolute inset-y-0 left-0 w-[86%] max-w-[320px] border-r shadow-2xl animate-in slide-in-from-left duration-300">
+              <Sidebar ctx={ctx} workspace={workspace} pathname={pathname} collapsed={false} setCollapsed={() => {}} mobile onClose={() => setMobileOpen(false)} />
             </aside>
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-card/85 px-4 backdrop-blur-md lg:px-8">
-            <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen((o) => !o)} aria-label="Menu">{mobileOpen ? <X /> : <Menu />}</Button>
+          <header className="pt-safe sticky top-0 z-30 border-b bg-card/85 backdrop-blur-md">
+            <div className="flex h-14 items-center gap-1.5 px-2 sm:gap-3 sm:px-4 lg:h-16 lg:px-8">
+            <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu" aria-expanded={mobileOpen}><Menu /></Button>
             {pathname !== '/app' && <BackButton />}
             <nav className="flex min-w-0 items-center gap-1.5 text-sm" aria-label="Breadcrumb">
               <BrandAvatar brand={workspace} className="hidden size-6 rounded-md text-[9px] sm:inline-flex" />
-              <span className="hidden max-w-[220px] truncate font-medium text-muted-foreground sm:inline">{workspace.name}</span>
-              <ChevronRight className="hidden size-4 text-muted-foreground/60 sm:block" />
-              <span className="truncate font-bold">{section}</span>
+              <span className="hidden max-w-[220px] truncate font-medium text-muted-foreground md:inline">{workspace.name}</span>
+              <ChevronRight className="hidden size-4 text-muted-foreground/60 md:block" />
+              <span className="truncate text-[15px] font-bold sm:text-sm">{section}</span>
             </nav>
-            <div className="ml-auto flex items-center gap-1">
-              <span className="mr-2 hidden items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground shadow-card md:flex">
+            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+              <span className="mr-2 hidden items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground shadow-card xl:flex">
                 <CalendarClock className="size-3.5 text-primary" />{today}<span className="font-normal">· {workspace.timezone.replace('_', ' ')}</span>
               </span>
-              <Button asChild variant="brand" size="sm" className="mr-1 hidden sm:inline-flex xl:hidden"><Link href="/app/compose"><PenSquare />Create</Link></Button>
+              <Button asChild variant="brand" size="sm" className="mr-1 hidden h-8 md:inline-flex xl:hidden"><Link href="/app/compose"><PenSquare />Create</Link></Button>
               <Notifications workspaceId={workspace.id} />
               <ThemeToggle />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" className="ml-1 flex items-center gap-2 rounded-full py-1 pl-1 pr-1 ring-offset-2 ring-offset-background transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:pr-3">
+                  <button type="button" className="ml-0.5 flex items-center gap-2 rounded-full p-1 ring-offset-2 ring-offset-background transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:ml-1 md:pr-3" aria-label="Account menu">
                     <Avatar src={ctx.user.avatar_url} name={ctx.user.name} />
                     <span className="hidden text-left text-[13px] leading-tight md:block"><span className="block font-semibold">{ctx.user.name.split(' ')[0]}</span><span className="block max-w-[140px] truncate text-[11px] capitalize text-muted-foreground">{ctx.user.job_title || workspace.role}</span></span>
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-60">
-                  <DropdownMenuLabel className="text-foreground"><span className="font-semibold">{ctx.user.name}</span><span className="block font-normal text-muted-foreground">{ctx.user.email}</span></DropdownMenuLabel>
+                  <DropdownMenuLabel className="text-foreground"><span className="block truncate font-semibold">{ctx.user.name}</span><span className="block truncate font-normal text-muted-foreground">{ctx.user.email}</span></DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => router.push('/app/profile')}><UserRound />My profile</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => router.push('/app/settings')}><Settings />Brand settings</DropdownMenuItem>
@@ -410,10 +458,11 @@ export default function AppLayout({ children }) {
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
+            </div>
           </header>
-          <main className="mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 py-6 animate-fade-up lg:px-8 lg:py-8" key={pathname}>
+          <main className={cn('mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-3 pt-4 animate-fade-up xs:px-4 sm:pt-6 lg:px-8 lg:pb-8 lg:pt-8', tabbar ? 'pb-[calc(var(--tabbar-h)+1.5rem)]' : 'pb-6')} key={pathname}>
             {workspace.suspended_at ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-card px-5 py-12 text-center sm:px-6 sm:py-16">
                 <div className="mb-4 rounded-full bg-destructive/10 p-3.5 text-destructive"><Ban className="size-6" /></div>
                 <h2 className="text-lg font-bold">{workspace.name} is suspended</h2>
                 <p className="mt-1 max-w-sm text-sm text-muted-foreground">Scheduled posts in this brand are on hold. Contact the PostPilot admin to reactivate it, or switch to another brand.</p>
@@ -421,6 +470,7 @@ export default function AppLayout({ children }) {
             ) : children}
           </main>
         </div>
+        {tabbar && <BottomTabs pathname={pathname} onMenu={() => setMobileOpen(true)} menuOpen={mobileOpen} />}
       </div>
     </SessionContext.Provider>
   );

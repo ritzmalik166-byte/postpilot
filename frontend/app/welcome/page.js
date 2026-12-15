@@ -36,7 +36,7 @@ export default function WelcomePage() {
     }
   }, [data, values]);
 
-  if (!values) return <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div>;
+  if (!values) return <div className="grid min-h-dvh place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div>;
 
   const set = (k) => (e) => setValues((v) => ({ ...v, [k]: e?.target ? e.target.value : e }));
 
@@ -62,26 +62,26 @@ export default function WelcomePage() {
   async function skip() { if (await save('skip')) router.replace('/app'); }
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="relative min-h-dvh overflow-hidden">
       <div className="absolute inset-x-0 top-0 -z-10 h-80 bg-navy-gradient" />
       <div className="absolute inset-x-0 top-0 -z-10 h-80 grid-bg opacity-[0.07]" />
-      <div className="mx-auto flex max-w-2xl flex-col px-4 py-8">
-        <div className="flex items-center justify-between">
+      <div className="mx-auto flex max-w-2xl flex-col px-4 py-6 sm:py-8">
+        <div className="flex items-center justify-between gap-3">
           <Logo href="/app" inverted />
-          <button type="button" onClick={skip} className="text-sm font-semibold text-white/75 hover:text-white">Skip for now</button>
+          <button type="button" onClick={skip} className="-mr-2 whitespace-nowrap rounded-md px-2 py-2 text-sm font-semibold text-white/75 hover:text-white">Skip for now</button>
         </div>
 
-        <div className="mt-10 text-white">
+        <div className="mt-7 text-white sm:mt-10">
           <p className="text-sm font-semibold text-fuchsia-200">Step {step + 1} of {STEPS.length} · Set up your profile</p>
-          <h1 className="mt-1 text-3xl font-extrabold">{STEPS[step].title}</h1>
-          <p className="mt-1 text-white/75">{STEPS[step].sub}</p>
+          <h1 className="mt-1 text-balance text-2xl font-extrabold sm:text-3xl">{STEPS[step].title}</h1>
+          <p className="mt-1 text-sm text-white/75 sm:text-base">{STEPS[step].sub}</p>
           <div className="mt-5 flex gap-2">
             {STEPS.map((_, i) => <span key={i} className={cn('h-1.5 flex-1 rounded-full transition-colors', i <= step ? 'bg-white' : 'bg-white/25')} />)}
           </div>
         </div>
 
-        <Card className="mt-6 p-6 shadow-lift sm:p-8">
-          <div key={step} className="animate-fade-up space-y-6">
+        <Card className="mt-6 p-5 shadow-lift sm:p-8">
+          <div key={step} className="min-w-0 animate-fade-up space-y-6">
             {step === 0 && (
               <>
                 <AvatarPicker profile={values} onChange={(p) => setValues((v) => ({ ...v, avatar_url: p.avatar_url }))} />
@@ -105,7 +105,7 @@ export default function WelcomePage() {
             )}
           </div>
 
-          <div className="mt-8 flex items-center justify-between border-t pt-5">
+          <div className="mt-6 flex items-center justify-between gap-3 border-t pt-5 sm:mt-8">
             <Button variant="ghost" onClick={() => setStep(step - 1)} disabled={step === 0 || busy} className={cn(step === 0 && 'invisible')}><ArrowLeft />Back</Button>
             <Button variant="brand" onClick={next} loading={busy}>
               {step === STEPS.length - 1 ? <><Check />Finish setup</> : <>Continue<ArrowRight /></>}

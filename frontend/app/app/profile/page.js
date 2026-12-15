@@ -30,11 +30,11 @@ function PasswordCard() {
     <Card>
       <CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-4 text-primary" />Password</CardTitle><CardDescription>Changing it signs you out on every other device.</CardDescription></CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3">
+        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
           <Field label="Current password" error={errors.current}><Input type="password" value={v.current} onChange={set('current')} autoComplete="current-password" required /></Field>
           <Field label="New password" error={errors.next} hint="At least 8 characters"><Input type="password" value={v.next} onChange={set('next')} autoComplete="new-password" required /></Field>
           <Field label="Confirm new password" error={errors.confirm}><Input type="password" value={v.confirm} onChange={set('confirm')} autoComplete="new-password" required /></Field>
-          <div className="sm:col-span-3"><Button type="submit" variant="outline" loading={change.isPending}>Update password</Button></div>
+          <div className="sm:col-span-3 lg:col-span-1 xl:col-span-3"><Button type="submit" variant="outline" loading={change.isPending}>Update password</Button></div>
         </form>
       </CardContent>
     </Card>
@@ -91,7 +91,7 @@ function VerifiedContact({ kind, profile, onSaved }) {
       <CardContent>
         {step === 'view' && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3">
-            <span className="min-w-0 flex-1 break-all text-sm font-semibold tabular-nums">{cfg.show(profile[cfg.field])}</span>
+            <span className="min-w-0 grow basis-40 break-all text-sm font-semibold tabular-nums">{cfg.show(profile[cfg.field])}</span>
             {kind === 'phone' && (profile.phone_verified_at ? <Badge tone="success">Verified</Badge> : <Badge tone="warning">Not verified</Badge>)}
             <Button variant="outline" size="sm" onClick={() => setStep('form')}>{cfg.button}</Button>
           </div>
@@ -100,7 +100,7 @@ function VerifiedContact({ kind, profile, onSaved }) {
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); request.mutate(); }}>
             <Field label={cfg.label}><Input {...cfg.input} value={value} onChange={(e) => setValue(e.target.value)} required autoFocus /></Field>
             <Field label="Current password" hint="Confirms it's really you"><Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
-            <div className="flex gap-2 sm:col-span-2">
+            <div className="flex flex-wrap gap-2 sm:col-span-2">
               <Button type="submit" variant="brand" loading={request.isPending}>Send code</Button>
               <Button type="button" variant="ghost" onClick={reset}>Cancel</Button>
             </div>
@@ -108,12 +108,12 @@ function VerifiedContact({ kind, profile, onSaved }) {
         )}
         {step === 'otp' && (
           <form className="max-w-sm space-y-4" onSubmit={(e) => { e.preventDefault(); verify.mutate(); }}>
-            <p className="text-sm text-muted-foreground">Enter the code sent by SMS to <span className="font-semibold text-foreground">{sent?.phone}</span>.</p>
+            <p className="text-sm text-muted-foreground">Enter the code sent by SMS to <span className="whitespace-nowrap font-semibold text-foreground">{sent?.phone}</span>.</p>
             <Field label="Verification code"><Input inputMode="numeric" autoComplete="one-time-code" maxLength={8} autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className="text-center text-lg tracking-[0.4em]" required /></Field>
             <div className="flex flex-wrap items-center gap-2">
               <Button type="submit" variant="brand" loading={verify.isPending} disabled={code.length < 4}>Verify and update</Button>
               <Button type="button" variant="ghost" onClick={reset}>Cancel</Button>
-              <button type="button" className="ml-auto text-sm font-semibold text-primary disabled:text-muted-foreground" disabled={cooldown > 0 || resend.isPending} onClick={() => resend.mutate()}>
+              <button type="button" className="ml-auto text-sm font-semibold text-primary disabled:text-muted-foreground max-lg:min-h-10" disabled={cooldown > 0 || resend.isPending} onClick={() => resend.mutate()}>
                 {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
               </button>
             </div>
@@ -130,13 +130,13 @@ function ProfileSummary({ profile, onAvatar }) {
   const useCase = USE_CASES.find((u) => u.value === profile.use_case);
   const Row = ({ icon: Icon, children }) => <div className="flex items-center gap-2.5"><Icon className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 [overflow-wrap:anywhere]">{children}</span></div>;
   return (
-    <Card className="overflow-hidden lg:sticky lg:top-20">
+    <Card className="overflow-hidden lg:sticky lg:top-[calc(var(--header-h)+0.5rem)]">
       <div className="h-20 bg-navy-gradient" />
       <CardContent className="-mt-12 space-y-5">
         <AvatarPicker stacked profile={profile} onChange={onAvatar} />
         <div>
-          <p className="text-lg font-bold leading-tight">{profile.name}</p>
-          <p className="text-sm text-muted-foreground">{[profile.job_title, profile.company].filter(Boolean).join(' · ') || 'Add your job title and company'}</p>
+          <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{profile.name}</p>
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{[profile.job_title, profile.company].filter(Boolean).join(' · ') || 'Add your job title and company'}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {useCase && <Badge tone="primary">{useCase.label}</Badge>}
             {profile.is_superadmin ? <Badge tone="primary"><ShieldCheck />Platform admin</Badge> : null}

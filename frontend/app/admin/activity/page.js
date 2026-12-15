@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, PageHeader, Select } from '@/components/ui';
-import { DataTable, Pager, SearchBox, Toolbar, useAdminList, useDebounced, when } from '@/components/admin/kit';
+import { Badge, Select } from '@/components/ui';
+import { PageHeader, DataTable, Pager, SearchBox, Toolbar, useAdminList, useDebounced, when } from '@/components/admin/kit';
 
 const CATEGORIES = ['auth', 'post', 'account', 'media', 'workspace', 'integration', 'system', 'admin'];
 const TONE = { auth: 'outline', post: 'primary', account: 'warning', admin: 'destructive', system: 'destructive' };
@@ -28,7 +28,7 @@ export default function AdminActivity() {
       <PageHeader title="Activity log" description="Every action in every workspace, including admin actions." />
       <Toolbar>
         <SearchBox value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search actions" />
-        <Select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className="capitalize sm:w-44">
+        <Select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className="w-full capitalize sm:w-44 sm:shrink-0">
           <option value="">All types</option>
           {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>

@@ -124,17 +124,17 @@ export function LinkedInPreview({ account, media = [], caption, asDocument = fal
 
       {/* Reactions summary, as a fresh post shows it */}
       <div className={`mx-4 flex items-center justify-between border-b border-black/10 py-2 text-xs dark:border-white/10 ${SOFT}`}>
-        <span className="flex items-center gap-1">
-          <span className="grid size-4 place-items-center rounded-full bg-[#378fe9]"><ThumbsUp className="size-2.5 fill-white text-white" /></span>
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="grid size-4 shrink-0 place-items-center rounded-full bg-[#378fe9]"><ThumbsUp className="size-2.5 fill-white text-white" /></span>
           Be the first to react
         </span>
-        <span>0 comments</span>
+        <span className="shrink-0">0 comments</span>
       </div>
 
       {/* Actions */}
-      <div className={`grid grid-cols-4 px-2 py-1 text-[13px] font-semibold ${SOFT}`}>
+      <div className={`grid grid-cols-4 px-2 py-1 text-[11px] font-semibold xs:text-[13px] ${SOFT}`}>
         {[[ThumbsUp, 'Like'], [MessageSquareText, 'Comment'], [Repeat2, 'Repost'], [Send, 'Send']].map(([Icon, label]) => (
-          <span key={label} className="flex items-center justify-center gap-1.5 rounded-md py-2.5 transition-colors hover:bg-black/[0.06] dark:hover:bg-white/10">
+          <span key={label} className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md py-2 transition-colors xs:flex-row xs:gap-1.5 xs:py-2.5 hover:bg-black/[0.06] dark:hover:bg-white/10">
             <Icon className="size-[18px]" strokeWidth={1.75} />{label}
           </span>
         ))}
