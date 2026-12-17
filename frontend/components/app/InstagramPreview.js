@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, ChevronLeft, ChevronRight, Music2, Image as ImageIcon } from 'lucide-react';
 import { Avatar } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import { useMediaRatio } from './useMediaRatio';
 
 function Media({ item, className }) {
   if (!item) return <div className={cn('grid place-items-center bg-muted text-muted-foreground', className)}><ImageIcon className="size-8" /></div>;
@@ -31,6 +32,8 @@ export function InstagramPreview({ account, postType, media = [], caption, first
   const [idx, setIdx] = useState(0);
   const username = account?.username || 'your.brand';
   const i = Math.min(idx, Math.max(media.length - 1, 0));
+  // Instagram shows the feed post in the first photo's shape (4:5 to 1.91:1); later carousel slides follow it.
+  const feedRatio = useMediaRatio(media[0]);
 
   if (postType === 'reel' || postType === 'story') {
     return (
@@ -67,7 +70,7 @@ export function InstagramPreview({ account, postType, media = [], caption, first
         <span className="min-w-0 truncate text-[13px] font-semibold">{username}</span>
         <MoreHorizontal className="ml-auto size-4 shrink-0" />
       </div>
-      <div className="relative aspect-[4/5] bg-muted">
+      <div className="relative bg-muted" style={{ aspectRatio: feedRatio }}>
         <Media item={media[i]} className="absolute inset-0 size-full" />
         {media.length > 1 && (
           <>

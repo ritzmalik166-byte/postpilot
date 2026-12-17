@@ -3,10 +3,13 @@
 import { ThumbsUp, MessageCircle, Share2, Globe } from 'lucide-react';
 import { Avatar } from '@/components/ui';
 import { MediaView } from './bits';
+import { useMediaRatio } from './useMediaRatio';
 
 /** Facebook Page post preview. */
 export function FacebookPreview({ account, media = [], caption }) {
   const grid = media.length > 1;
+  // A single photo keeps its own shape, as on Facebook (between 4:5 and 1.91:1).
+  const ratio = useMediaRatio(media[0]);
   return (
     <div className="mx-auto w-full max-w-[380px] overflow-hidden rounded-xl border bg-card text-[13px] text-card-foreground shadow-xl">
       <div className="flex items-center gap-2 p-3">
@@ -21,7 +24,7 @@ export function FacebookPreview({ account, media = [], caption }) {
       {media.length > 0 && (
         <div className={grid ? 'grid grid-cols-2 gap-0.5' : ''}>
           {media.slice(0, grid ? 4 : 1).map((m, i) => (
-            <div key={m.id} className={`relative bg-black ${grid ? 'aspect-square' : 'aspect-[4/3]'}`}>
+            <div key={m.id} className={`relative bg-black ${grid ? 'aspect-square' : ''}`} style={grid ? undefined : { aspectRatio: ratio }}>
               <MediaView item={m} className="absolute inset-0 size-full" />
               {grid && i === 3 && media.length > 4 && <span className="absolute inset-0 grid place-items-center bg-black/50 text-lg font-semibold text-white">+{media.length - 4}</span>}
             </div>
