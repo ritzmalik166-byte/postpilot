@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {
   CalendarClock, LayoutGrid, ScrollText, BarChart3, Users, Timer, ShieldCheck, Sparkles, Check, ArrowRight, Images, Film,
-  MessageSquare, RefreshCw, IndianRupee, MessagesSquare, Megaphone, Send, Braces, Menu,
+  MessageSquare, RefreshCw, IndianRupee, MessagesSquare, Send, Braces, Menu,
 } from 'lucide-react';
 import { Logo, PlatformIcon, BrandLogo, PLATFORM_NAMES } from '@/components/brand';
 import { Button, Dialog, DialogTrigger, DialogClose, DialogContent } from '@/components/ui';
@@ -15,7 +15,6 @@ const FEATURES = [
   { icon: LayoutGrid, title: 'Grid planner', text: 'See your profile grid with queued posts in place before anything goes live.' },
   { icon: Send, title: 'Facebook Page publishing', text: 'Post and schedule text, photos, multi-photo posts and videos to the Facebook Pages you manage, alongside Instagram.' },
   { icon: MessagesSquare, title: 'One inbox for comments and DMs', text: 'Comments and direct messages from your Facebook Pages (Messenger) and Instagram accounts arrive in one inbox. Your team reads and replies from there.' },
-  { icon: Megaphone, title: 'Meta ads reporting', text: 'See spend, reach, clicks and cost per click for your Facebook and Instagram ad campaigns. Read only: PostPilot never changes your ads.' },
   { icon: ScrollText, title: 'Complete audit logs', text: 'Who did what and when, plus every publishing API call with its response. Export to CSV.' },
   { icon: BarChart3, title: 'Analytics and best times', text: 'Followers, reach and engagement for Instagram accounts and Facebook Pages, plus best times to post learned from your own results.' },
   { icon: Users, title: 'Built for agencies', text: 'One workspace per brand or client, with roles for owners, admins, editors and viewers.' },

@@ -11,7 +11,7 @@ export default function TermsPage() {
       </p>
 
       <h2>1. The service</h2>
-      <p>PostPilot lets you plan, schedule and publish content to your own Instagram professional accounts, Facebook Pages, YouTube channels and LinkedIn Pages, answer comments and messages on them, and view analytics and Meta ads reports for them.</p>
+      <p>PostPilot lets you plan, schedule and publish content to your own Instagram professional accounts, Facebook Pages, YouTube channels and LinkedIn Pages, answer comments and messages on them, and view analytics for them.</p>
 
       <h2>2. Your account</h2>
       <ul>
