@@ -3,6 +3,7 @@ import { one, query } from '../config/db.js';
 import { requireWorkspace } from '../middleware/auth.js';
 import { ah, badRequest, notFound } from '../utils/http.js';
 import { decrypt } from '../utils/crypto.js';
+import { logger } from '../config/logger.js';
 import * as fb from '../integrations/facebook/facebook.api.js';
 import { pageToken } from '../integrations/facebook/facebook.adapter.js';
 
@@ -50,34 +51,41 @@ router.get('/pages/:id/insights', requireWorkspace('viewer'), ah(async (req, res
  */
 async function adsToken(workspaceId, adAccountId = null) {
   const rows = await query(
-    "SELECT access_token_enc FROM social_accounts WHERE workspace_id = ? AND platform IN ('facebook','instagram') AND status = 'active' AND is_simulated = 0 AND access_token_enc IS NOT NULL ORDER BY last_synced_at DESC, id DESC",
+    "SELECT id, username, access_token_enc FROM social_accounts WHERE workspace_id = ? AND platform IN ('facebook','instagram') AND status = 'active' AND is_simulated = 0 AND access_token_enc IS NOT NULL ORDER BY last_synced_at DESC, id DESC",
     [workspaceId]);
   const seen = new Set();
+  const reasons = [];
   let sawManagement = false;
   for (const r of rows) {
-    const t = decrypt(r.access_token_enc);
+    let t;
+    try { t = decrypt(r.access_token_enc); } catch { reasons.push(`${r.username}: saved token could not be decrypted`); continue; }
     if (t.startsWith('IG') || seen.has(t)) continue;
     seen.add(t);
     let perms;
-    try { perms = await fb.tokenPermissions(t); } catch { continue; }
-    if (!perms.valid || !perms.scopes.has('ads_read')) continue;
-    if (perms.scopes.has('ads_management')) { sawManagement = true; continue; }
-    if (adAccountId && perms.adAccounts && !perms.adAccounts.includes(String(adAccountId))) continue;
-    return t;
+    try { perms = await fb.tokenPermissions(t); } catch (err) { reasons.push(`${r.username}: permission check failed (${err.message})`); continue; }
+    const tag = `${r.username} [${perms.source}${perms.debugError ? `; debug_token: ${perms.debugError}` : ''}]`;
+    if (!perms.valid) { reasons.push(`${tag}: token is no longer valid`); continue; }
+    if (!perms.scopes.has('ads_read')) { reasons.push(`${tag}: ads_read not granted (granted: ${[...perms.scopes].join(', ') || 'none'})`); continue; }
+    if (perms.scopes.has('ads_management')) { sawManagement = true; reasons.push(`${tag}: still carries ads_management`); continue; }
+    if (adAccountId && perms.adAccounts && !perms.adAccounts.includes(String(adAccountId))) { reasons.push(`${tag}: ad account ${adAccountId} not ticked (ticked: ${perms.adAccounts.join(', ')})`); continue; }
+    return { token: t, adAccounts: perms.adAccounts };
   }
+  logger.warn({ workspaceId, adAccountId, tokens: rows.length, reasons }, 'No Facebook token can read ads');
   if (sawManagement) throw badRequest('This Facebook login still carries the old ads_management permission. Remove the app in Facebook → Settings → Business integrations, then reconnect Facebook here and pick the ad account again.');
+  if (!rows.length) throw badRequest('Connect a Facebook Page first (Connections → Facebook) and allow ads reporting on the Facebook screen.');
+  const why = reasons.length ? ` Details: ${reasons.join(' | ')}` : ' All connected tokens are Instagram-only logins.';
   throw badRequest(adAccountId
-    ? 'No Facebook connection has ads_read access to this ad account. Reconnect Facebook and tick this ad account on the Facebook screen.'
-    : 'Connect a Facebook Page first (Connections → Facebook) and allow ads reporting on the Facebook screen.');
+    ? `No Facebook connection has ads_read access to this ad account.${why}`
+    : `The Facebook connection cannot read ads.${why}`);
 }
 
 const adsError = (err) => badRequest(`Meta did not return ads data: ${err.message}`);
 
 /** Ad accounts this login can read (ads_read). */
 router.get('/ads/accounts', requireWorkspace('viewer'), ah(async (req, res) => {
-  const token = await adsToken(req.workspace.id);
+  const { token, adAccounts } = await adsToken(req.workspace.id);
   try {
-    const { data } = await fb.getAdAccounts(token);
+    const { data } = await fb.getAdAccounts(token, adAccounts);
     res.json({ accounts: (data.data || []).map((a) => ({ id: a.account_id, name: a.name, currency: a.currency, active: a.account_status === 1, timezone: a.timezone_name })) });
   } catch (err) { throw adsError(err); }
 }));
@@ -115,7 +123,7 @@ function result(objective, insight = {}, stats = row()) {
 router.get('/ads/accounts/:id/report', requireWorkspace('viewer'), ah(async (req, res) => {
   if (!/^\d{1,30}$/.test(req.params.id)) throw badRequest('Invalid ad account');
   const preset = PRESETS.has(req.query.preset) ? req.query.preset : 'last_30d';
-  const token = await adsToken(req.workspace.id, req.params.id);
+  const { token } = await adsToken(req.workspace.id, req.params.id);
   try {
     const [{ data: campaigns }, { data: perCampaign }, { data: total }] = await Promise.all([
       fb.getCampaigns(req.params.id, token),
