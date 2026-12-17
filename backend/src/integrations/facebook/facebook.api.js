@@ -129,8 +129,22 @@ export async function tokenPermissions(userToken) {
   return { valid: d.is_valid !== false, scopes: new Set(d.scopes || []), adAccounts: adsRead?.target_ids ? adsRead.target_ids.map(String) : null };
 }
 
-export const getAdAccounts = (userToken) =>
-  get('me/adaccounts', userToken, { fields: 'account_id,name,currency,account_status,timezone_name', limit: 100 });
+const AD_ACCOUNT_FIELDS = 'account_id,name,currency,account_status,timezone_name';
+
+/**
+ * Ad accounts this login may read. With Facebook Login for Business and ads_read only, me/adaccounts can fail with
+ * "(#200) Missing Permissions", so the accounts ticked on the Facebook screen (ads_read target_ids from debug_token)
+ * are read one by one with GET act_<id>, which ads_read allows. me/adaccounts is only the fallback when no ids were granted.
+ */
+export async function getAdAccounts(userToken, grantedIds = null) {
+  if (grantedIds?.length) {
+    const found = await Promise.allSettled(grantedIds.map((id) => get(`act_${id}`, userToken, { fields: AD_ACCOUNT_FIELDS })));
+    const accounts = found.filter((r) => r.status === 'fulfilled').map((r) => r.value.data);
+    if (accounts.length) return { data: { data: accounts } };
+    throw found.find((r) => r.status === 'rejected').reason;
+  }
+  return get('me/adaccounts', userToken, { fields: AD_ACCOUNT_FIELDS, limit: 100 });
+}
 
 export const getCampaigns = (adAccountId, userToken) =>
   get(`act_${adAccountId}/campaigns`, userToken, { fields: 'id,name,status,effective_status,objective', limit: 200 });
