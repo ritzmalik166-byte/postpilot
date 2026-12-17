@@ -43,16 +43,32 @@ router.get('/pages/:id/insights', requireWorkspace('viewer'), ah(async (req, res
   res.json({ days, metrics });
 }));
 
-/** The Facebook Login token of this workspace, for ads reporting. */
-async function adsToken(workspaceId) {
+/**
+ * The Facebook user token to read ads with (ads_read only). Newest connection first, so reconnecting takes effect.
+ * Tokens that still carry ads_management (from an older login configuration) are never used: reconnect to replace them.
+ * With an ad account id, only a token whose ads_read grant covers that account is chosen.
+ */
+async function adsToken(workspaceId, adAccountId = null) {
   const rows = await query(
-    "SELECT access_token_enc FROM social_accounts WHERE workspace_id = ? AND platform IN ('facebook','instagram') AND status = 'active' AND is_simulated = 0 AND access_token_enc IS NOT NULL ORDER BY platform, id",
+    "SELECT access_token_enc FROM social_accounts WHERE workspace_id = ? AND platform IN ('facebook','instagram') AND status = 'active' AND is_simulated = 0 AND access_token_enc IS NOT NULL ORDER BY last_synced_at DESC, id DESC",
     [workspaceId]);
+  const seen = new Set();
+  let sawManagement = false;
   for (const r of rows) {
     const t = decrypt(r.access_token_enc);
-    if (!t.startsWith('IG')) return t;
+    if (t.startsWith('IG') || seen.has(t)) continue;
+    seen.add(t);
+    let perms;
+    try { perms = await fb.tokenPermissions(t); } catch { continue; }
+    if (!perms.valid || !perms.scopes.has('ads_read')) continue;
+    if (perms.scopes.has('ads_management')) { sawManagement = true; continue; }
+    if (adAccountId && perms.adAccounts && !perms.adAccounts.includes(String(adAccountId))) continue;
+    return t;
   }
-  throw badRequest('Connect a Facebook Page first (Connections → Facebook) and allow ads reporting on the Facebook screen.');
+  if (sawManagement) throw badRequest('This Facebook login still carries the old ads_management permission. Remove the app in Facebook → Settings → Business integrations, then reconnect Facebook here and pick the ad account again.');
+  throw badRequest(adAccountId
+    ? 'No Facebook connection has ads_read access to this ad account. Reconnect Facebook and tick this ad account on the Facebook screen.'
+    : 'Connect a Facebook Page first (Connections → Facebook) and allow ads reporting on the Facebook screen.');
 }
 
 const adsError = (err) => badRequest(`Meta did not return ads data: ${err.message}`);
@@ -99,7 +115,7 @@ function result(objective, insight = {}, stats = row()) {
 router.get('/ads/accounts/:id/report', requireWorkspace('viewer'), ah(async (req, res) => {
   if (!/^\d{1,30}$/.test(req.params.id)) throw badRequest('Invalid ad account');
   const preset = PRESETS.has(req.query.preset) ? req.query.preset : 'last_30d';
-  const token = await adsToken(req.workspace.id);
+  const token = await adsToken(req.workspace.id, req.params.id);
   try {
     const [{ data: campaigns }, { data: perCampaign }, { data: total }] = await Promise.all([
       fb.getCampaigns(req.params.id, token),
