@@ -77,11 +77,11 @@ export default function AdsPage() {
           {report.isLoading && <Skeleton className="h-40" />}
           {report.data && (
             <div className="-mx-5 overflow-x-auto scrollbar-thin">
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="w-full min-w-[920px] text-sm">
               <thead>
                 <tr className="border-b text-left text-xs text-muted-foreground">
                   <th className="sticky left-0 z-10 bg-card py-2 pl-5 pr-3 font-medium">Campaign</th><th className="px-3 py-2 font-medium">Status</th>
-                  {['Spent', 'Impressions', 'Reach', 'Clicks', 'CTR', 'CPC'].map((h) => <th key={h} className="px-3 py-2 text-right font-medium last:pr-5">{h}</th>)}
+                  {['Spent', 'Impressions', 'Reach', 'Clicks', 'Results', 'Cost per result', 'CTR', 'CPC'].map((h) => <th key={h} className="px-3 py-2 text-right font-medium last:pr-5">{h}</th>)}
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -93,6 +93,14 @@ export default function AdsPage() {
                     <td className="px-3 py-2.5 text-right tabular-nums">{c.impressions.toLocaleString('en-IN')}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{c.reach.toLocaleString('en-IN')}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{c.clicks.toLocaleString('en-IN')}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {c.results == null ? '–' : c.results.toLocaleString('en-IN')}
+                      {c.resultLabel && <span className="block text-[11px] text-muted-foreground">{c.resultLabel}</span>}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {money(c.costPerResult)}
+                      {c.costNote && c.costPerResult != null && <span className="block text-[11px] text-muted-foreground">{c.costNote}</span>}
+                    </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{ratio(c.ctr)}</td>
                     <td className="py-2.5 pl-3 pr-5 text-right tabular-nums">{money(c.cpc)}</td>
                   </tr>
