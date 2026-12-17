@@ -63,7 +63,7 @@ async function adsToken(workspaceId, adAccountId = null) {
     if (!perms.valid || !perms.scopes.has('ads_read')) continue;
     if (perms.scopes.has('ads_management')) { sawManagement = true; continue; }
     if (adAccountId && perms.adAccounts && !perms.adAccounts.includes(String(adAccountId))) continue;
-    return t;
+    return { token: t, adAccounts: perms.adAccounts };
   }
   if (sawManagement) throw badRequest('This Facebook login still carries the old ads_management permission. Remove the app in Facebook → Settings → Business integrations, then reconnect Facebook here and pick the ad account again.');
   throw badRequest(adAccountId
@@ -75,9 +75,9 @@ const adsError = (err) => badRequest(`Meta did not return ads data: ${err.messag
 
 /** Ad accounts this login can read (ads_read). */
 router.get('/ads/accounts', requireWorkspace('viewer'), ah(async (req, res) => {
-  const token = await adsToken(req.workspace.id);
+  const { token, adAccounts } = await adsToken(req.workspace.id);
   try {
-    const { data } = await fb.getAdAccounts(token);
+    const { data } = await fb.getAdAccounts(token, adAccounts);
     res.json({ accounts: (data.data || []).map((a) => ({ id: a.account_id, name: a.name, currency: a.currency, active: a.account_status === 1, timezone: a.timezone_name })) });
   } catch (err) { throw adsError(err); }
 }));
@@ -115,7 +115,7 @@ function result(objective, insight = {}, stats = row()) {
 router.get('/ads/accounts/:id/report', requireWorkspace('viewer'), ah(async (req, res) => {
   if (!/^\d{1,30}$/.test(req.params.id)) throw badRequest('Invalid ad account');
   const preset = PRESETS.has(req.query.preset) ? req.query.preset : 'last_30d';
-  const token = await adsToken(req.workspace.id, req.params.id);
+  const { token } = await adsToken(req.workspace.id, req.params.id);
   try {
     const [{ data: campaigns }, { data: perCampaign }, { data: total }] = await Promise.all([
       fb.getCampaigns(req.params.id, token),
