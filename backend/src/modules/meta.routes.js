@@ -70,6 +70,31 @@ const PRESETS = new Set(['today', 'yesterday', 'last_7d', 'last_14d', 'last_30d'
 const num = (v) => (v == null ? null : Number(v));
 const row = (r = {}) => ({ spend: num(r.spend) ?? 0, impressions: num(r.impressions) ?? 0, reach: num(r.reach) ?? 0, clicks: num(r.clicks) ?? 0, ctr: num(r.ctr), cpc: num(r.cpc), cpm: num(r.cpm) });
 
+/**
+ * What counts as a "result" for each campaign objective, as in Ads Manager: the first action type found is used.
+ * Awareness campaigns count people reached, priced per 1,000 people as in Ads Manager. Objectives not listed here report no result.
+ */
+const RESULTS = [
+  [['OUTCOME_LEADS', 'LEAD_GENERATION'], 'Leads', ['lead', 'onsite_conversion.lead_grouped', 'offsite_conversion.fb_pixel_lead']],
+  [['OUTCOME_SALES', 'CONVERSIONS', 'PRODUCT_CATALOG_SALES'], 'Purchases', ['omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase']],
+  [['OUTCOME_TRAFFIC', 'LINK_CLICKS'], 'Link clicks', ['link_click']],
+  [['MESSAGES'], 'Conversations', ['onsite_conversion.messaging_conversation_started_7d']],
+  [['OUTCOME_ENGAGEMENT', 'POST_ENGAGEMENT', 'PAGE_LIKES', 'EVENT_RESPONSES'], 'Engagements', ['onsite_conversion.messaging_conversation_started_7d', 'post_engagement', 'page_engagement']],
+  [['OUTCOME_APP_PROMOTION', 'APP_INSTALLS'], 'App installs', ['mobile_app_install', 'app_install', 'omni_app_install']],
+  [['VIDEO_VIEWS'], 'Video views', ['video_view']],
+];
+function result(objective, insight = {}, stats = row()) {
+  if (['OUTCOME_AWARENESS', 'BRAND_AWARENESS', 'REACH'].includes(objective)) {
+    return { resultLabel: 'People reached', costNote: 'per 1,000 people', results: stats.reach, costPerResult: stats.reach ? (stats.spend / stats.reach) * 1000 : null };
+  }
+  const rule = RESULTS.find(([objectives]) => objectives.includes(objective));
+  if (!rule) return { resultLabel: null, results: null, costPerResult: null };
+  const actions = new Map((insight.actions || []).map((a) => [a.action_type, Number(a.value) || 0]));
+  const type = rule[2].find((t) => actions.has(t));
+  const results = type ? actions.get(type) : 0;
+  return { resultLabel: rule[1], results, costPerResult: results ? stats.spend / results : null };
+}
+
 /** Read-only report: account totals and one row per campaign. PostPilot never creates or edits ads. */
 router.get('/ads/accounts/:id/report', requireWorkspace('viewer'), ah(async (req, res) => {
   if (!/^\d{1,30}$/.test(req.params.id)) throw badRequest('Invalid ad account');
@@ -81,12 +106,15 @@ router.get('/ads/accounts/:id/report', requireWorkspace('viewer'), ah(async (req
       fb.getInsights(req.params.id, token, { datePreset: preset, level: 'campaign' }),
       fb.getInsights(req.params.id, token, { datePreset: preset, level: 'account' }),
     ]);
-    const stats = new Map((perCampaign.data || []).map((r) => [r.campaign_id, row(r)]));
+    const raw = new Map((perCampaign.data || []).map((r) => [r.campaign_id, r]));
     res.json({
       preset,
       summary: row(total.data?.[0]),
       campaigns: (campaigns.data || [])
-        .map((c) => ({ id: c.id, name: c.name, status: c.effective_status || c.status, objective: c.objective, ...(stats.get(c.id) || row()) }))
+        .map((c) => {
+          const stats = row(raw.get(c.id));
+          return { id: c.id, name: c.name, status: c.effective_status || c.status, objective: c.objective, ...stats, ...result(c.objective, raw.get(c.id), stats) };
+        })
         .sort((a, b) => b.spend - a.spend),
     });
   } catch (err) { throw adsError(err); }

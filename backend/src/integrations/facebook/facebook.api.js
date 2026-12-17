@@ -11,10 +11,10 @@ import { request, InstagramError } from '../instagram/instagram.api.js';
  *   pages_manage_posts         publishFeed / publishPhoto / publishVideo
  *   pages_read_engagement      getPage, getPagePosts, getPost
  *   pages_read_user_content    getComments
- *   pages_manage_engagement    replyToComment
+ *   pages_manage_engagement    replyToComment, hideComment
  *   pages_messaging            getConversations('messenger'), sendMessage
  *   instagram_manage_messages  getConversations('instagram'), sendMessage
- *   instagram_manage_comments  getIgComments, replyToIgComment
+ *   instagram_manage_comments  getIgComments, replyToIgComment, hideIgComment
  *   read_insights              getPageInsight, getPostInsights
  *   ads_read                   getAdAccounts, getCampaigns, getInsights
  * Nothing here creates or edits ads.
@@ -84,6 +84,10 @@ export const getIgComments = (mediaId, token, limit = 50) =>
 
 export const replyToIgComment = (commentId, token, message) => post(`${commentId}/replies`, token, { message });
 
+/** Hide or show a comment. A hidden comment stays visible to its author and their friends, but not to anyone else. */
+export const hideComment = (commentId, pageToken, hidden) => post(commentId, pageToken, { is_hidden: hidden ? 'true' : 'false' });
+export const hideIgComment = (commentId, token, hidden) => post(commentId, token, { hide: hidden ? 'true' : 'false' });
+
 // ---- Direct messages (Messenger and Instagram) ---------------------------------
 
 /** platform: 'messenger' | 'instagram'. Both are read through the Page. */
@@ -126,5 +130,5 @@ export const getCampaigns = (adAccountId, userToken) =>
 export const getInsights = (adAccountId, userToken, { datePreset, level }) =>
   get(`act_${adAccountId}/insights`, userToken, {
     level, date_preset: datePreset, limit: 200,
-    fields: `${level === 'campaign' ? 'campaign_id,campaign_name,' : ''}spend,impressions,reach,clicks,ctr,cpc,cpm`,
+    fields: `${level === 'campaign' ? 'campaign_id,campaign_name,actions,' : ''}spend,impressions,reach,clicks,ctr,cpc,cpm`,
   });
