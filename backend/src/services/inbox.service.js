@@ -202,6 +202,27 @@ export async function reply({ workspaceId, user, threadId, text, req }) {
   });
 }
 
+/** Hide or show a comment thread's top-level comment on Facebook or Instagram. Done by a person from the inbox. */
+export async function setHidden({ workspaceId, user, threadId, hidden, req }) {
+  const thread = await loadThread(workspaceId, threadId);
+  if (thread.kind !== 'comment') throw badRequest('Only comments can be hidden.');
+  const account = await one("SELECT * FROM social_accounts WHERE id = ? AND status = 'active'", [thread.social_account_id]);
+  if (!account) throw badRequest('This account is disconnected. Reconnect it under Connections.');
+  const where = account.platform === 'facebook' ? 'Facebook' : 'Instagram';
+  try {
+    if (account.platform === 'facebook') await fb.hideComment(thread.external_id, await pageToken(account), hidden);
+    else await fb.hideIgComment(thread.external_id, decrypt(account.access_token_enc), hidden);
+  } catch (err) {
+    logger.warn({ err: err.message, threadId }, 'Inbox hide failed');
+    throw badRequest(`${where} did not accept the change: ${err.message}`);
+  }
+  await query('UPDATE inbox_threads SET is_hidden = ? WHERE id = ?', [hidden ? 1 : 0, thread.id]);
+  await logActivity({
+    workspaceId, userId: user.id, category: 'inbox', action: hidden ? 'inbox.comment_hidden' : 'inbox.comment_unhidden',
+    entityType: 'inbox_thread', entityId: thread.id, summary: `${hidden ? 'Hid' : 'Unhid'} a comment from ${thread.participant_name || 'a person'} on ${where}`, req,
+  });
+}
+
 // ---- Push: Meta webhooks ---------------------------------------------------------------------
 
 const accountsFor = (platform, externalId) => query(

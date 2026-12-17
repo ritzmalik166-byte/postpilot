@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { query } from '../config/db.js';
 import { requireWorkspace } from '../middleware/auth.js';
 import { ah, parse } from '../utils/http.js';
-import { DM_WINDOW_MS, loadThread, reply, syncWorkspace } from '../services/inbox.service.js';
+import { DM_WINDOW_MS, loadThread, reply, setHidden, syncWorkspace } from '../services/inbox.service.js';
 
 const router = Router();
 
@@ -15,7 +15,7 @@ router.get('/threads', requireWorkspace('viewer'), ah(async (req, res) => {
   if (parseInt(req.query.accountId, 10)) { where.push('t.social_account_id = ?'); params.push(parseInt(req.query.accountId, 10)); }
   if (req.query.unread === '1') where.push('t.unread = 1');
   const threads = await query(
-    `SELECT t.id, t.kind, t.participant_name, t.post_snippet, t.post_permalink, t.last_text, t.last_at, t.last_inbound_at, t.unread,
+    `SELECT t.id, t.kind, t.participant_name, t.post_snippet, t.post_permalink, t.last_text, t.last_at, t.last_inbound_at, t.unread, t.is_hidden,
             a.id AS account_id, a.platform, a.username, a.display_name, a.avatar_url
        FROM inbox_threads t JOIN social_accounts a ON a.id = t.social_account_id
       WHERE ${where.join(' AND ')} AND t.last_at IS NOT NULL ORDER BY t.last_at DESC LIMIT 200`, params);
@@ -35,7 +35,7 @@ router.get('/threads/:id', requireWorkspace('viewer'), ah(async (req, res) => {
   res.json({
     thread: {
       id: t.id, kind: t.kind, participant_name: t.participant_name, post_snippet: t.post_snippet, post_permalink: t.post_permalink,
-      account_id: t.social_account_id, reply_until: replyUntil, can_reply: t.kind === 'comment' || (replyUntil && replyUntil > new Date()),
+      account_id: t.social_account_id, is_hidden: Boolean(t.is_hidden), reply_until: replyUntil, can_reply: t.kind === 'comment' || (replyUntil && replyUntil > new Date()),
     },
     messages,
   });
@@ -45,6 +45,13 @@ router.post('/threads/:id/reply', requireWorkspace('editor'), ah(async (req, res
   const { text } = parse(z.object({ text: z.string().trim().min(1, 'Write a reply').max(1000, 'Keep replies under 1,000 characters') }), req.body);
   await reply({ workspaceId: req.workspace.id, user: req.user, threadId: req.params.id, text, req });
   res.status(201).json({ ok: true });
+}));
+
+/** Hide or show a comment on Facebook / Instagram. */
+router.post('/threads/:id/hide', requireWorkspace('editor'), ah(async (req, res) => {
+  const { hidden } = parse(z.object({ hidden: z.boolean() }), req.body);
+  await setHidden({ workspaceId: req.workspace.id, user: req.user, threadId: req.params.id, hidden, req });
+  res.json({ ok: true, hidden });
 }));
 
 /** Pull recent comments and conversations now. New ones also arrive on their own through Meta webhooks. */

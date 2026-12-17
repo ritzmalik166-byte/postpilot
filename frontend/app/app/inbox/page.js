@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { MessagesSquare, MessageCircle, Mail, RefreshCw, Send, ExternalLink, Clock, ArrowLeft } from 'lucide-react';
+import { MessagesSquare, MessageCircle, Mail, RefreshCw, Send, ExternalLink, Clock, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession, useAccounts } from '@/lib/session';
 import { fmtDateTime, relative } from '@/lib/time';
@@ -35,6 +35,15 @@ function Conversation({ threadId, tz, canReply, onBack }) {
     onError: (e) => toast.error(e.message),
   });
 
+  const hide = useMutation({
+    mutationFn: (hidden) => api(`/inbox/threads/${threadId}/hide`, { method: 'POST', body: { hidden } }),
+    onSuccess: (d) => {
+      qc.invalidateQueries({ queryKey: ['inbox-thread', threadId] }); qc.invalidateQueries({ queryKey: ['inbox-threads'] });
+      toast.success(d.hidden ? 'Comment hidden. Only its author and their friends can still see it.' : 'Comment is visible again');
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
   if (isLoading || !data) return <div className="p-5"><Skeleton className="h-72" /></div>;
   const t = data.thread;
   const dm = t.kind === 'dm';
@@ -43,9 +52,17 @@ function Conversation({ threadId, tz, canReply, onBack }) {
       <div className="flex items-center gap-3 border-b px-3 py-3 sm:px-4">
         <Button variant="ghost" size="icon" className="shrink-0 lg:hidden" onClick={onBack} aria-label="Back to conversations"><ArrowLeft /></Button>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{t.participant_name || (dm ? 'Message' : 'Comment')}</p>
+          <p className="flex items-center gap-2 truncate font-semibold">
+            <span className="truncate">{t.participant_name || (dm ? 'Message' : 'Comment')}</span>
+            {t.is_hidden && <Badge tone="muted" className="shrink-0">Hidden</Badge>}
+          </p>
           <p className="truncate text-xs text-muted-foreground">{dm ? 'Direct message' : `Comment on: ${t.post_snippet || 'a post'}`}</p>
         </div>
+        {!dm && canReply && (
+          <Button variant="outline" size="sm" className="shrink-0" loading={hide.isPending} onClick={() => hide.mutate(!t.is_hidden)}>
+            {t.is_hidden ? <><Eye />Unhide</> : <><EyeOff />Hide comment</>}
+          </Button>
+        )}
         {t.post_permalink && <a href={t.post_permalink} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline max-lg:min-h-10">Open post<ExternalLink className="size-3" /></a>}
       </div>
 
