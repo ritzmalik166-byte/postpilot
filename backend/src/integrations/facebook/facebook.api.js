@@ -121,6 +121,14 @@ export const getPostInsights = (postId, pageToken, metrics) => get(`${postId}/in
 
 // ---- Ads reporting (read only) -------------------------------------------------
 
+/** Permissions of a user token: { scopes: Set, adAccounts: ids granted under ads_read, or null when not restricted }. */
+export async function tokenPermissions(userToken) {
+  const { data } = await request(`${G()}/debug_token`, { params: { input_token: userToken, access_token: `${env.INSTAGRAM_APP_ID}|${env.INSTAGRAM_APP_SECRET}` } });
+  const d = data?.data || {};
+  const adsRead = (d.granular_scopes || []).find((s) => s.scope === 'ads_read');
+  return { valid: d.is_valid !== false, scopes: new Set(d.scopes || []), adAccounts: adsRead?.target_ids ? adsRead.target_ids.map(String) : null };
+}
+
 export const getAdAccounts = (userToken) =>
   get('me/adaccounts', userToken, { fields: 'account_id,name,currency,account_status,timezone_name', limit: 100 });
 
