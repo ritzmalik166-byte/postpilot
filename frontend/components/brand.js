@@ -103,7 +103,12 @@ export function BrandLogo({ platform, className }) {
   return <span className={cn('inline-grid size-11 shrink-0 place-items-center [&_svg]:size-full', className)}><L /></span>;
 }
 
-export function PlatformIcon({ platform, className, size = 'md' }) {
+export function PlatformIcon({ platform, className, size = 'md', variant }) {
+  // variant="app": Instagram as its app icon (white camera on the gradient tile), easier to read at small sizes.
+  if (variant === 'app' && platform === 'instagram') {
+    const sz = size === 'sm' ? 'size-[18px] rounded-[5px] [&_svg]:size-[11px]' : size === 'lg' ? 'size-11 rounded-xl [&_svg]:size-6' : 'size-7 rounded-lg [&_svg]:size-4';
+    return <span className={cn('inline-grid shrink-0 place-items-center bg-ig-gradient text-white shadow-sm', sz, className)}><FaInstagram /></span>;
+  }
   const L = LOGOS[platform];
   if (L) {
     const sz = size === 'sm' ? 'size-4' : size === 'lg' ? 'size-11' : 'size-7';
