@@ -132,6 +132,18 @@ export async function getProfile(scopedId, pageToken) {
   return { name: null, avatar: null };
 }
 
+/**
+ * Profile photo of an Instagram professional (business / creator) account, looked up by username through
+ * our own account (business_discovery). Personal accounts are not shared by Meta: returns null.
+ */
+export async function getIgProfilePhoto(ourIgUserId, username, token) {
+  if (!username || !/^[A-Za-z0-9._]{1,30}$/.test(username)) return null;
+  try {
+    const { data } = await get(ourIgUserId, token, { fields: `business_discovery.username(${username}){profile_picture_url}` });
+    return data.business_discovery?.profile_picture_url || null;
+  } catch { return null; }
+}
+
 export const getProfileName = async (scopedId, pageToken) => {
   try {
     const { data } = await get(scopedId, pageToken, { fields: 'name,username' });

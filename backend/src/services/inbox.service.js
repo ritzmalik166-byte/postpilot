@@ -184,7 +184,10 @@ async function syncConversations(account, token, platform) {
     if (!other?.id) continue;
     let avatar = null;
     const known = await one("SELECT participant_avatar FROM inbox_threads WHERE social_account_id = ? AND kind = 'dm' AND external_id = ?", [account.id, String(other.id)]);
-    if (!known?.participant_avatar && lookups++ < 15) avatar = (await fb.getProfile(other.id, token)).avatar;
+    if (!known?.participant_avatar && lookups++ < 15) {
+      avatar = (await fb.getProfile(other.id, token)).avatar;
+      if (!avatar && platform === 'instagram' && other.username) avatar = await fb.getIgProfilePhoto(account.external_id, other.username, decrypt(account.access_token_enc));
+    }
     const threadId = await upsertThread(account, { kind: 'dm', externalId: other.id, participantId: other.id, participantName: other.name || other.username || null, participantAvatar: avatar });
     for (const m of conv.messages?.data || []) {
       const own = isUs(m.from);
@@ -198,6 +201,19 @@ async function syncIgComments(account) {
   const token = decrypt(account.access_token_enc);
   const { data } = await getRecentMedia(account.external_id, token, 10);
   let added = 0;
+  let lookups = 0; // profile photo lookups per pass
+  const photoOf = new Map(); // username -> photo url (or null)
+  const photo = async (username) => {
+    if (!username || username === account.username) return username === account.username ? account.avatar_url : null;
+    if (photoOf.has(username)) return photoOf.get(username);
+    const known = await one(
+      "SELECT participant_avatar FROM inbox_threads WHERE social_account_id = ? AND participant_name = ? AND participant_avatar IS NOT NULL LIMIT 1",
+      [account.id, `@${username}`]);
+    let url = known?.participant_avatar || null;
+    if (!url && lookups++ < 15) url = await fb.getIgProfilePhoto(account.external_id, username, token);
+    photoOf.set(username, url);
+    return url;
+  };
   const seen = new Map();
   for (const m of data.data || []) {
     if (!m.comments_count) { seen.set(String(m.id), new Set()); continue; }
@@ -207,15 +223,16 @@ async function syncIgComments(account) {
     for (const cm of c.data || []) {
       tops?.add(String(cm.id));
       const name = cm.from?.username || cm.username || 'Instagram user';
+      const pic = await photo(cm.from?.username || cm.username);
       const threadId = await upsertThread(account, {
-        kind: 'comment', externalId: cm.id, participantId: cm.from?.id || null, participantName: `@${name}`,
+        kind: 'comment', externalId: cm.id, participantId: cm.from?.id || null, participantName: `@${name}`, participantAvatar: pic,
         postExternalId: m.id, postSnippet: m.caption || 'Instagram post', postPermalink: m.permalink,
       });
-      if (await addMessage(threadId, { externalId: cm.id, direction: 'in', authorName: `@${name}`, body: cm.text, sentAt: cm.timestamp })) added += 1;
+      if (await addMessage(threadId, { externalId: cm.id, direction: 'in', authorName: `@${name}`, authorAvatar: pic, body: cm.text, sentAt: cm.timestamp })) added += 1;
       for (const rp of cm.replies?.data || []) {
         const rn = rp.from?.username || rp.username || '';
         const own = rn === account.username;
-        if (await addMessage(threadId, { externalId: rp.id, direction: own ? 'out' : 'in', authorName: `@${rn}`, body: rp.text, sentAt: rp.timestamp })) added += 1;
+        if (await addMessage(threadId, { externalId: rp.id, direction: own ? 'out' : 'in', authorName: `@${rn}`, authorAvatar: await photo(rn), body: rp.text, sentAt: rp.timestamp })) added += 1;
       }
     }
   }
