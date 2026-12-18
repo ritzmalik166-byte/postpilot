@@ -225,7 +225,7 @@ export function AuthPage({ mode }) {
   return (
     <div className="grid min-h-dvh grid-cols-1 bg-card lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div className="flex min-w-0 flex-col px-5 py-6 sm:px-12 sm:py-8">
-        <div className="flex items-center justify-between gap-3"><Logo /><ThemeToggle /></div>
+        <div className="flex items-center justify-between gap-3"><div className="flex items-baseline gap-2"><Logo /><span className="text-xs font-medium text-muted-foreground max-[380px]:hidden">by Ritz Media World</span></div><ThemeToggle /></div>
         <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-8 sm:py-10">
           <div className="mb-6 sm:mb-8">
             <h1 className="text-balance text-2xl font-extrabold leading-tight sm:text-[28px]">{step === 'otp' ? "Verify it's you" : signup ? 'Create your PostPilot account' : 'Sign in to PostPilot'}</h1>
@@ -239,7 +239,7 @@ export function AuthPage({ mode }) {
             </p>
           )}
         </div>
-        <p className="text-center text-xs text-muted-foreground">© {new Date().getFullYear()} PostPilot · Secured with SMS verification</p>
+        <p className="text-center text-xs text-muted-foreground">© {new Date().getFullYear()} PostPilot by Ritz Media World · Secured with SMS verification</p>
       </div>
       <div className="relative hidden overflow-hidden bg-navy-gradient lg:block">
         <div className="absolute inset-0 grid-bg opacity-[0.06]" />

@@ -10,6 +10,9 @@ export default function PrivacyPage() {
         PostPilot ({LEGAL.site}) is a social media scheduling and analytics tool operated by {LEGAL.company} (&quot;we&quot;, &quot;us&quot;).
         This policy explains what information we collect, how we use it, and the choices you have.
       </p>
+      <p>
+        PostPilot connects to Facebook and Instagram through the Meta app &quot;RMW Social&quot;, operated by Ritz Media World.
+      </p>
 
       <h2>1. Information we collect</h2>
       <ul>

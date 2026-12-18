@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLiveConnected } from '@/lib/realtime';
 import { toast } from 'sonner';
-import { MessagesSquare, MessageCircle, Mail, RefreshCw, Send, ExternalLink, Clock, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { AlertCircle, MessagesSquare, MessageCircle, Mail, RefreshCw, Send, ExternalLink, Clock, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession, useAccounts } from '@/lib/session';
 import { fmt, fmtDateTime, fmtTime, relative } from '@/lib/time';
@@ -65,6 +65,9 @@ function Conversation({ threadId, tz, canReply, onBack }) {
     onSuccess: () => { setText(''); qc.invalidateQueries({ queryKey: ['inbox-thread', threadId] }); qc.invalidateQueries({ queryKey: ['inbox-threads'] }); toast.success('Reply sent'); },
     onError: (e) => toast.error(e.message),
   });
+  // A refused reply stays on screen (not only in a toast) until the next try or another conversation.
+  const sendReset = send.reset;
+  useEffect(() => { sendReset(); }, [threadId, sendReset]);
 
   const hide = useMutation({
     mutationFn: (hidden) => api(`/inbox/threads/${threadId}/hide`, { method: 'POST', body: { hidden } }),
@@ -186,6 +189,13 @@ function Conversation({ threadId, tz, canReply, onBack }) {
             <Button type="submit" variant="brand" size="icon" className="size-9 shrink-0 rounded-full" loading={send.isPending} disabled={!canSend} aria-label="Send reply"><Send /></Button>
           </form>
         ) : <p className="text-xs text-muted-foreground">Your role can read the inbox. Editors and above can reply.</p>}
+        {send.isError && (
+          <div role="alert" className="mt-2 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <AlertCircle className="mt-px size-3.5 shrink-0" />
+            <p className="min-w-0 flex-1 whitespace-pre-wrap break-words"><span className="font-semibold">Reply not sent. </span>{send.error?.message}</p>
+            <button type="button" onClick={sendReset} className="shrink-0 font-medium underline-offset-2 hover:underline">Dismiss</button>
+          </div>
+        )}
         {canReply && t.can_reply && (
           <p className="mt-1.5 flex justify-between px-1 text-[10.5px] text-muted-foreground">
             <span className="max-sm:hidden">Enter to send · Shift + Enter for a new line</span>

@@ -231,7 +231,7 @@ export default function Landing() {
             <Link href="/terms" className="hover:text-foreground">Terms</Link>
             <Link href="/data-deletion" className="hover:text-foreground">Data deletion</Link>
           </div>
-          <p>© {new Date().getFullYear()} PostPilot. Facebook, Instagram and Messenger are trademarks of Meta Platforms, Inc.</p>
+          <p>© {new Date().getFullYear()} PostPilot by Ritz Media World. Facebook, Instagram and Messenger are trademarks of Meta Platforms, Inc.</p>
         </div>
       </footer>
     </div>

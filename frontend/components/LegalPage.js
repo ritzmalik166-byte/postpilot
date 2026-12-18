@@ -34,7 +34,7 @@ export function LegalPage({ title, children }) {
           <Link href="/privacy">Privacy Policy</Link>
           <Link href="/terms">Terms of Service</Link>
           <Link href="/data-deletion">Data Deletion</Link>
-          <span>© {new Date().getFullYear()} {LEGAL.company}</span>
+          <span>© {new Date().getFullYear()} PostPilot by {LEGAL.company}</span>
         </div>
       </footer>
     </div>
