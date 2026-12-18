@@ -12,6 +12,7 @@ import {
 import { toast } from 'sonner';
 import { api, getWorkspaceId, setWorkspaceId } from '@/lib/api';
 import { SessionContext, useMe } from '@/lib/session';
+import { LiveInbox } from '@/lib/realtime';
 import { relative } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { Logo, PlatformIcon, PLATFORM_NAMES } from '@/components/brand';
@@ -437,6 +438,7 @@ export default function AppLayout({ children }) {
               </span>
               <Button asChild variant="brand" size="sm" className="mr-1 hidden h-8 md:inline-flex xl:hidden"><Link href="/app/compose"><PenSquare />Create</Link></Button>
               <Notifications workspaceId={workspace.id} />
+              <LiveInbox workspaceId={workspace.id} />
               <ThemeToggle />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

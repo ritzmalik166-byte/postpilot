@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLiveConnected } from '@/lib/realtime';
 import { toast } from 'sonner';
 import { MessagesSquare, MessageCircle, Mail, RefreshCw, Send, ExternalLink, Clock, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -23,7 +24,9 @@ function Conversation({ threadId, tz, canReply, onBack }) {
   const qc = useQueryClient();
   const [text, setText] = useState('');
   const end = useRef(null);
-  const { data, isLoading } = useQuery({ queryKey: ['inbox-thread', threadId], queryFn: () => api(`/inbox/threads/${threadId}`), refetchInterval: 10_000 });
+  const live = useLiveConnected();
+  // Live socket pushes changes; polling is only the fallback while it is disconnected.
+  const { data, isLoading } = useQuery({ queryKey: ['inbox-thread', threadId], queryFn: () => api(`/inbox/threads/${threadId}`), refetchInterval: live ? false : 15_000 });
   useEffect(() => { setText(''); }, [threadId]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [data?.messages.length, threadId]);
   // Opening a conversation marks it read, so refresh the list's unread dots.
@@ -110,12 +113,13 @@ export default function InboxPage() {
   const [accountId, setAccountId] = useState('');
   const [open, setOpen] = useState(null);
   const canReply = ['owner', 'admin', 'editor'].includes(workspace.role);
+  const live = useLiveConnected();
   const eligible = (accounts || []).filter((a) => ['facebook', 'instagram'].includes(a.platform) && !a.is_simulated);
 
   const { data, isLoading } = useQuery({
     queryKey: ['inbox-threads', workspace.id, kind, accountId],
     queryFn: () => api(`/inbox/threads?kind=${kind}&accountId=${accountId}`),
-    refetchInterval: 10_000, // new comments and messages arrive through Meta webhooks
+    refetchInterval: live ? false : 15_000, // pushed live over the socket; poll only while it is down
   });
   const sync = useMutation({
     mutationFn: () => api('/inbox/sync', { method: 'POST' }),
@@ -124,7 +128,11 @@ export default function InboxPage() {
       const added = d.results.reduce((n, r) => n + r.added, 0);
       const errors = d.results.flatMap((r) => r.errors.map((e) => `${r.name}: ${e}`));
       if (errors.length) toast.warning(errors[0], { description: errors.length > 1 ? `and ${errors.length - 1} more` : undefined });
-      else toast.success(added ? `${added} new ${added === 1 ? 'item' : 'items'}` : 'Inbox is up to date');
+      else {
+        const removed = d.results.reduce((n, r) => n + (r.removed || 0), 0);
+        const parts = [added && `${added} new`, removed && `${removed} removed (deleted on the platform)`].filter(Boolean);
+        toast.success(parts.length ? parts.join(', ') : 'Inbox is up to date');
+      }
     },
     onError: (e) => toast.error(e.message),
   });
@@ -147,6 +155,10 @@ export default function InboxPage() {
               {eligible.map((a) => <option key={a.id} value={a.id}>{accountName(a)} · {a.platform === 'facebook' ? 'Facebook' : 'Instagram'}</option>)}
             </Select>
           )}
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" title={live ? 'New comments and messages appear on their own' : 'Reconnecting… refreshing every 15 seconds meanwhile'}>
+            <span className={live ? 'size-2 rounded-full bg-emerald-500' : 'size-2 rounded-full bg-amber-500'} />
+            {live ? 'Live' : 'Reconnecting'}
+          </span>
           {canReply && <Button variant="outline" onClick={() => sync.mutate()} loading={sync.isPending}><RefreshCw />Sync</Button>}
         </>} />
       </div>
