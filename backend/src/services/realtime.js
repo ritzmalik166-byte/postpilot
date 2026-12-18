@@ -90,7 +90,8 @@ function startLiveSync(syncWorkspace) {
         });
         const added = results.reduce((n, r) => n + (r.added || 0), 0);
         const removed = results.reduce((n, r) => n + (r.removed || 0), 0);
-        if (added || removed) emitInbox(workspaceId, { added, removed, source: 'sync' });
+        const photos = results.reduce((n, r) => n + (r.photos || 0), 0);
+        if (added || removed || photos) emitInbox(workspaceId, { added, removed, photos, source: 'sync' });
       }
     } finally {
       running = false;

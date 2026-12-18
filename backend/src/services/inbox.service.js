@@ -90,27 +90,50 @@ async function deleteThreads(ids) {
  */
 async function pruneComments(account, token, seen) {
   const rows = await query(
-    "SELECT id, external_id, post_external_id FROM inbox_threads WHERE social_account_id = ? AND kind = 'comment' AND post_external_id IS NOT NULL",
+    "SELECT id, external_id, post_external_id FROM inbox_threads WHERE social_account_id = ? AND kind = 'comment'",
     [account.id]);
   const gone = [];
-  const unknownPosts = new Map(); // post id -> thread ids
+  const checks = []; // what Meta answered, returned with the sync result for troubleshooting
+  const unknown = new Map(); // post id (or "" when unknown) -> threads
   for (const t of rows) {
-    if (seen.has(t.post_external_id)) {
-      const tops = seen.get(t.post_external_id);
+    const post = t.post_external_id ? String(t.post_external_id) : '';
+    if (post && seen.has(post)) {
+      const tops = seen.get(post);
       if (tops && !tops.has(String(t.external_id))) gone.push(t.id); // comment deleted
     } else {
-      if (!unknownPosts.has(t.post_external_id)) unknownPosts.set(t.post_external_id, []);
-      unknownPosts.get(t.post_external_id).push(t.id);
+      if (!unknown.has(post)) unknown.set(post, []);
+      unknown.get(post).push(t);
     }
   }
-  let checks = 0;
-  for (const [postId, ids] of unknownPosts) {
-    if (checks++ >= MAX_EXISTS_CHECKS) break;
-    if (!(await fb.objectExists(postId, token))) gone.push(...ids); // post deleted
+
+  // Ask Meta about each post that was not in this pass's recent list. If the post check is
+  // inconclusive (an error other than "does not exist"), ask about each top-level comment instead:
+  // a comment on a deleted post is gone too.
+  const exists = async (id) => {
+    try { return await fb.objectExists(id, token); } catch (err) { return { error: err.message, code: err.code, subcode: err.subcode }; }
+  };
+  let calls = 0;
+  for (const [postId, threads] of unknown) {
+    if (calls >= MAX_EXISTS_CHECKS) break;
+    let postAnswer = null;
+    if (postId) {
+      calls += 1;
+      postAnswer = await exists(postId);
+      checks.push({ post: postId, answer: postAnswer === true ? 'exists' : postAnswer === false ? 'deleted' : postAnswer });
+      if (postAnswer === false) { gone.push(...threads.map((t) => t.id)); continue; }
+      if (postAnswer === true) continue;
+    }
+    for (const t of threads) {
+      if (calls >= MAX_EXISTS_CHECKS) break;
+      calls += 1;
+      const c = await exists(t.external_id);
+      checks.push({ comment: String(t.external_id), answer: c === true ? 'exists' : c === false ? 'deleted' : c });
+      if (c === false) gone.push(t.id);
+    }
   }
   const removed = await deleteThreads(gone);
-  if (removed) logger.info({ accountId: account.id, removed }, 'Inbox: removed threads for deleted posts or comments');
-  return removed;
+  logger.info({ accountId: account.id, removed, checks }, 'Inbox: removal check');
+  return { removed, checks };
 }
 
 /**
@@ -169,7 +192,8 @@ async function syncPageComments(account, token) {
       if (await addMessage(threadId, { externalId: cm.id, direction: own ? 'out' : 'in', authorName: own ? account.display_name : cm.from?.name || 'Facebook user', authorAvatar: own ? account.avatar_url : pic, body: cm.message, sentAt: cm.created_time })) added += 1;
     }
   }
-  return { added, removed: await pruneComments(account, token, seen) };
+  const pr = await pruneComments(account, token, seen);
+  return { added, removed: pr.removed, checks: pr.checks };
 }
 
 async function syncConversations(account, token, platform) {
@@ -236,7 +260,45 @@ async function syncIgComments(account) {
       }
     }
   }
-  return { added, removed: await pruneComments(account, token, seen) };
+  const pr = await pruneComments(account, token, seen);
+  return { added, removed: pr.removed, checks: pr.checks };
+}
+
+// Threads whose photo lookup found nothing, so they are not asked about again for a while.
+const photoMissAt = new Map(); // thread id -> time of the last failed lookup
+const PHOTO_RETRY_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * Catch-up for photos the regular pass never reaches (older conversations, comments from earlier syncs).
+ * Up to 20 lookups per account per pass. DMs: profile API, then business discovery by username.
+ * Comments (Instagram): business discovery by username. Personal Instagram accounts stay as initials.
+ */
+async function backfillPhotos(account, pageTok) {
+  const rows = await query(
+    `SELECT id, kind, participant_id, participant_name FROM inbox_threads
+      WHERE social_account_id = ? AND participant_avatar IS NULL AND participant_name IS NOT NULL
+      ORDER BY last_at DESC LIMIT 80`, [account.id]);
+  const igToken = account.platform === 'instagram' ? decrypt(account.access_token_enc) : null;
+  let tries = 0;
+  let found = 0;
+  for (const t of rows) {
+    if (tries >= 20) break;
+    const missed = photoMissAt.get(t.id);
+    if (missed && Date.now() - missed < PHOTO_RETRY_MS) continue;
+    const username = String(t.participant_name).replace(/^@/, '');
+    let url = null;
+    tries += 1;
+    if (t.kind === 'dm' && t.participant_id && pageTok) url = (await fb.getProfile(t.participant_id, pageTok)).avatar;
+    if (!url && igToken) url = await fb.getIgProfilePhoto(account.external_id, username, igToken);
+    if (url) {
+      await query('UPDATE inbox_threads SET participant_avatar = ? WHERE id = ?', [clip(url, 1000), t.id]);
+      photoMissAt.delete(t.id);
+      found += 1;
+    } else {
+      photoMissAt.set(t.id, Date.now());
+    }
+  }
+  return found;
 }
 
 /** Pull recent comments and conversations for one account. Each part reports its own error, so one missing permission does not hide the rest. */
@@ -246,7 +308,10 @@ export async function syncAccountInbox(account) {
     try {
       const r = await fn();
       if (typeof r === 'number') result.added += r;
-      else { result.added += r.added || 0; result.removed += r.removed || 0; }
+      else {
+        result.added += r.added || 0; result.removed += r.removed || 0; result.photos = (result.photos || 0) + (r.photos || 0);
+        if (r.checks?.length) result.checks = [...(result.checks || []), ...r.checks];
+      }
     } catch (err) { result.errors.push(`${label}: ${err.message}`); }
   };
   if (account.platform === 'facebook') {
@@ -254,11 +319,13 @@ export async function syncAccountInbox(account) {
     if (!token) return result;
     await part('Comments', () => syncPageComments(account, token));
     await part('Messenger', () => syncConversations(account, token, 'messenger'));
+    await part('Photos', async () => ({ added: 0, photos: await backfillPhotos(account, token) }));
   } else if (account.platform === 'instagram' && hasFacebookToken(account)) {
     await part('Comments', () => syncIgComments(account));
     if (account.page_id) {
       const token = await pageToken(account).catch((err) => { result.errors.push(err.message); return null; });
       if (token) await part('Direct messages', () => syncConversations(account, token, 'instagram'));
+      await part('Photos', async () => ({ added: 0, photos: await backfillPhotos(account, token) }));
     } else {
       result.errors.push('Direct messages: reconnect this Instagram account through Facebook and tick its Page to read messages.');
     }

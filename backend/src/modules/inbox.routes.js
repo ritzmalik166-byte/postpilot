@@ -59,7 +59,7 @@ router.post('/threads/:id/hide', requireWorkspace('editor'), ah(async (req, res)
 /** Pull recent comments and conversations now. New ones also arrive on their own through Meta webhooks. */
 router.post('/sync', requireWorkspace('editor'), ah(async (req, res) => {
   const results = await syncWorkspace(req.workspace.id);
-  if (results.some((r) => r.added || r.removed)) emitInbox(req.workspace.id, { source: 'sync' });
+  if (results.some((r) => r.added || r.removed || r.photos)) emitInbox(req.workspace.id, { source: 'sync' });
   res.json({ results });
 }));
 
