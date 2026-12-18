@@ -5,6 +5,7 @@ import { requireWorkspace } from '../middleware/auth.js';
 import { ah, parse, badRequest, conflict } from '../utils/http.js';
 import { logActivity } from '../services/activity.js';
 import { onPostScheduled } from '../services/scheduler.js';
+import { dismissPosts } from '../services/inbox.service.js';
 import {
   postSchema, EDITABLE, hydrate, getPost, checkPost, createPost, updatePost, duplicatePost, bodyFromPost, computeRunAt,
 } from '../services/posts.service.js';
@@ -100,7 +101,12 @@ router.post('/:id/duplicate', requireWorkspace('editor'), ah(async (req, res) =>
 router.delete('/:id', requireWorkspace('editor'), ah(async (req, res) => {
   const current = await getPost(req.workspace.id, req.params.id);
   if (current.status === 'publishing') throw conflict('This post is publishing right now. Try again in a minute.');
+  // Its comments leave the inbox too (Facebook / Instagram keep the post; PostPilot just stops showing them).
+  const published = await query(
+    `SELECT t.social_account_id, t.platform_post_id, a.page_id FROM post_targets t JOIN social_accounts a ON a.id = t.social_account_id
+      WHERE t.post_id = ? AND t.platform_post_id IS NOT NULL AND a.platform IN ('facebook','instagram')`, [current.id]);
   await query('DELETE FROM posts WHERE id = ?', [current.id]);
+  if (published.length) await dismissPosts(req.workspace.id, published).catch(() => 0);
   await logActivity({
     workspaceId: req.workspace.id, userId: req.user.id, category: 'post', action: 'post.deleted', entityType: 'post', entityId: current.id,
     summary: `Deleted ${current.status} post: ${label(current)}`, meta: { status: current.status, permalinks: current.targets.map((t) => t.permalink).filter(Boolean) }, req,

@@ -23,15 +23,24 @@ const hasFacebookToken = (a) => {
 };
 
 /** Find or create a thread. Later calls fill in details that were unknown at first (name, post). */
-export async function upsertThread(account, { kind, externalId, participantId = null, participantName = null, postExternalId = null, postSnippet = null, postPermalink = null }) {
+/** True when this post was deleted in PostPilot, so its comments stay out of the inbox. */
+async function isDismissed(accountId, postExternalId) {
+  if (!postExternalId) return false;
+  return Boolean(await one('SELECT 1 AS x FROM inbox_dismissed_posts WHERE social_account_id = ? AND post_external_id = ?', [accountId, String(postExternalId)]));
+}
+
+/** Returns the thread id, or null for comments on a post deleted in PostPilot. */
+export async function upsertThread(account, { kind, externalId, participantId = null, participantName = null, participantAvatar = null, postExternalId = null, postSnippet = null, postPermalink = null }) {
+  if (kind === 'comment' && await isDismissed(account.id, postExternalId)) return null;
   const r = await query(
-    `INSERT INTO inbox_threads (workspace_id, social_account_id, kind, external_id, participant_id, participant_name, post_external_id, post_snippet, post_permalink)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO inbox_threads (workspace_id, social_account_id, kind, external_id, participant_id, participant_name, participant_avatar, post_external_id, post_snippet, post_permalink)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id),
         participant_id = COALESCE(VALUES(participant_id), participant_id), participant_name = COALESCE(VALUES(participant_name), participant_name),
+        participant_avatar = COALESCE(VALUES(participant_avatar), participant_avatar),
         post_external_id = COALESCE(VALUES(post_external_id), post_external_id), post_snippet = COALESCE(VALUES(post_snippet), post_snippet),
         post_permalink = COALESCE(VALUES(post_permalink), post_permalink)`,
-    [account.workspace_id, account.id, kind, String(externalId), participantId ? String(participantId) : null, clip(participantName, 190),
+    [account.workspace_id, account.id, kind, String(externalId), participantId ? String(participantId) : null, clip(participantName, 190), clip(participantAvatar, 1000),
       postExternalId ? String(postExternalId) : null, clip(postSnippet, 300), clip(postPermalink, 500)]
   );
   return r.insertId;
@@ -41,13 +50,16 @@ export async function upsertThread(account, { kind, externalId, participantId = 
  * Store one comment or message. Returns true if it was new.
  * The thread summary only moves forward, so an older item found during a sync never replaces the latest one.
  */
-export async function addMessage(threadId, { externalId, direction, authorName = null, body = '', sentAt, sentBy = null }) {
+export async function addMessage(threadId, { externalId, direction, authorName = null, authorAvatar = null, body = '', sentAt, sentBy = null }) {
+  if (!threadId) return false;
   const at = toDate(sentAt);
   const r = await query(
-    'INSERT IGNORE INTO inbox_messages (thread_id, external_id, direction, author_name, body, sent_at, sent_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [threadId, clip(externalId, 255), direction, clip(authorName, 190), body || '', at, sentBy]
+    `INSERT INTO inbox_messages (thread_id, external_id, direction, author_name, author_avatar, body, sent_at, sent_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE author_avatar = COALESCE(VALUES(author_avatar), author_avatar)`,
+    [threadId, clip(externalId, 255), direction, clip(authorName, 190), clip(authorAvatar, 1000), body || '', at, sentBy]
   );
-  if (!r.affectedRows) return false;
+  // 1 = inserted, 2 = existing row's photo updated, 0 = unchanged
+  if (r.affectedRows !== 1) return false;
   await query(
     `UPDATE inbox_threads SET
         last_text = IF(last_at IS NULL OR last_at <= ?, ?, last_text),
@@ -96,7 +108,30 @@ async function pruneComments(account, token, seen) {
     if (checks++ >= MAX_EXISTS_CHECKS) break;
     if (!(await fb.objectExists(postId, token))) gone.push(...ids); // post deleted
   }
-  return deleteThreads(gone);
+  const removed = await deleteThreads(gone);
+  if (removed) logger.info({ accountId: account.id, removed }, 'Inbox: removed threads for deleted posts or comments');
+  return removed;
+}
+
+/**
+ * A post was deleted in PostPilot: remove its comment threads and keep them out from now on.
+ * targets: [{ social_account_id, platform_post_id, page_id }]
+ */
+export async function dismissPosts(workspaceId, targets) {
+  let removed = 0;
+  for (const t of targets) {
+    if (!t.platform_post_id) continue;
+    const id = String(t.platform_post_id);
+    // Facebook feed ids are "<page id>_<post id>"; a photo publish may have stored only the post id.
+    const ids = [...new Set([id, t.page_id && !id.includes('_') ? `${t.page_id}_${id}` : null].filter(Boolean))];
+    for (const pid of ids) {
+      await query('INSERT IGNORE INTO inbox_dismissed_posts (social_account_id, post_external_id) VALUES (?, ?)', [t.social_account_id, pid]);
+    }
+    const r = await query("DELETE FROM inbox_threads WHERE social_account_id = ? AND kind = 'comment' AND post_external_id IN (?)", [t.social_account_id, ids]);
+    removed += r.affectedRows || 0;
+  }
+  if (removed) emitInbox(workspaceId, { removed, source: 'post-deleted' });
+  return removed;
 }
 
 // ---- Pull: used by "Sync" in the inbox and as a safety net behind the webhooks ---------------
@@ -107,7 +142,15 @@ async function syncPageComments(account, token) {
   let added = 0;
   const seen = new Map();
   for (const p of data.data || []) {
-    const { data: c } = await fb.getComments(p.id, token);
+    let c;
+    try {
+      ({ data: c } = await fb.getComments(p.id, token));
+    } catch (err) {
+      // One post failing must not stop the rest, or the removal pass below.
+      logger.warn({ err: err.message, postId: p.id }, 'Inbox: could not read comments');
+      seen.set(String(p.id), null);
+      continue;
+    }
     const tops = c.paging?.next ? null : new Set();
     seen.set(String(p.id), tops);
     const topOf = new Map(); // comment id -> top-level comment id
@@ -116,12 +159,14 @@ async function syncPageComments(account, token) {
       topOf.set(cm.id, top);
       tops?.add(String(top));
       const own = String(cm.from?.id || '') === String(pageId);
+      const pic = cm.from?.picture?.data?.url || null;
+      const isTop = !cm.parent?.id && !own;
       const threadId = await upsertThread(account, {
         kind: 'comment', externalId: top,
-        participantId: !cm.parent?.id && !own ? cm.from?.id : null, participantName: !cm.parent?.id && !own ? cm.from?.name || 'Facebook user' : null,
+        participantId: isTop ? cm.from?.id : null, participantName: isTop ? cm.from?.name || 'Facebook user' : null, participantAvatar: isTop ? pic : null,
         postExternalId: p.id, postSnippet: p.message || 'Page post', postPermalink: p.permalink_url,
       });
-      if (await addMessage(threadId, { externalId: cm.id, direction: own ? 'out' : 'in', authorName: own ? account.display_name : cm.from?.name || 'Facebook user', body: cm.message, sentAt: cm.created_time })) added += 1;
+      if (await addMessage(threadId, { externalId: cm.id, direction: own ? 'out' : 'in', authorName: own ? account.display_name : cm.from?.name || 'Facebook user', authorAvatar: own ? account.avatar_url : pic, body: cm.message, sentAt: cm.created_time })) added += 1;
     }
   }
   return { added, removed: await pruneComments(account, token, seen) };
@@ -133,13 +178,17 @@ async function syncConversations(account, token, platform) {
   const isUs = (who) => String(who?.id || '') === String(account.external_id) || String(who?.id || '') === String(pageId)
     || (who?.username && who.username === account.username);
   let added = 0;
+  let lookups = 0; // profile photo lookups per pass
   for (const conv of data.data || []) {
     const other = (conv.participants?.data || []).find((p) => !isUs(p));
     if (!other?.id) continue;
-    const threadId = await upsertThread(account, { kind: 'dm', externalId: other.id, participantId: other.id, participantName: other.name || other.username || null });
+    let avatar = null;
+    const known = await one("SELECT participant_avatar FROM inbox_threads WHERE social_account_id = ? AND kind = 'dm' AND external_id = ?", [account.id, String(other.id)]);
+    if (!known?.participant_avatar && lookups++ < 15) avatar = (await fb.getProfile(other.id, token)).avatar;
+    const threadId = await upsertThread(account, { kind: 'dm', externalId: other.id, participantId: other.id, participantName: other.name || other.username || null, participantAvatar: avatar });
     for (const m of conv.messages?.data || []) {
       const own = isUs(m.from);
-      if (await addMessage(threadId, { externalId: m.id, direction: own ? 'out' : 'in', authorName: own ? account.display_name || account.username : other.name || other.username, body: m.message || '[attachment]', sentAt: m.created_time })) added += 1;
+      if (await addMessage(threadId, { externalId: m.id, direction: own ? 'out' : 'in', authorName: own ? account.display_name || account.username : other.name || other.username, authorAvatar: own ? account.avatar_url : null, body: m.message || '[attachment]', sentAt: m.created_time })) added += 1;
     }
   }
   return added;
@@ -290,8 +339,13 @@ async function onDirectMessage(account, ev) {
   if (!personId) return;
   const existing = await one("SELECT id, participant_name FROM inbox_threads WHERE social_account_id = ? AND kind = 'dm' AND external_id = ?", [account.id, String(personId)]);
   let name = existing?.participant_name || null;
-  if (!name) name = await pageToken(account).then((t) => fb.getProfileName(personId, t)).catch(() => null);
-  const threadId = await upsertThread(account, { kind: 'dm', externalId: personId, participantId: personId, participantName: name });
+  let avatar = null;
+  if (!name || !existing?.participant_avatar) {
+    const prof = await pageToken(account).then((t) => fb.getProfile(personId, t)).catch(() => ({}));
+    name = name || prof.name || null;
+    avatar = prof.avatar || null;
+  }
+  const threadId = await upsertThread(account, { kind: 'dm', externalId: personId, participantId: personId, participantName: name, participantAvatar: avatar });
   await addMessage(threadId, {
     externalId: m.mid, direction: echo ? 'out' : 'in', authorName: echo ? account.display_name || account.username : name,
     body: m.text || (m.attachments?.length ? '[attachment]' : ''), sentAt: ev.timestamp,

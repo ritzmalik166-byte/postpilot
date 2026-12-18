@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { query } from '../config/db.js';
+import { query, one } from '../config/db.js';
 import { requireWorkspace } from '../middleware/auth.js';
 import { ah, parse } from '../utils/http.js';
 import { emitInbox } from '../services/realtime.js';
@@ -16,7 +16,7 @@ router.get('/threads', requireWorkspace('viewer'), ah(async (req, res) => {
   if (parseInt(req.query.accountId, 10)) { where.push('t.social_account_id = ?'); params.push(parseInt(req.query.accountId, 10)); }
   if (req.query.unread === '1') where.push('t.unread = 1');
   const threads = await query(
-    `SELECT t.id, t.kind, t.participant_name, t.post_snippet, t.post_permalink, t.last_text, t.last_at, t.last_inbound_at, t.unread, t.is_hidden,
+    `SELECT t.id, t.kind, t.participant_name, t.participant_avatar, t.post_snippet, t.post_permalink, t.last_text, t.last_at, t.last_inbound_at, t.unread, t.is_hidden,
             a.id AS account_id, a.platform, a.username, a.display_name, a.avatar_url
        FROM inbox_threads t JOIN social_accounts a ON a.id = t.social_account_id
       WHERE ${where.join(' AND ')} AND t.last_at IS NOT NULL ORDER BY t.last_at DESC LIMIT 200`, params);
@@ -28,14 +28,15 @@ router.get('/threads', requireWorkspace('viewer'), ah(async (req, res) => {
 
 router.get('/threads/:id', requireWorkspace('viewer'), ah(async (req, res) => {
   const t = await loadThread(req.workspace.id, req.params.id);
+  const acc = await one('SELECT platform, username, display_name, avatar_url FROM social_accounts WHERE id = ?', [t.social_account_id]);
   const messages = await query(
-    `SELECT m.id, m.direction, m.author_name, m.body, m.sent_at, u.name AS sent_by_name
+    `SELECT m.id, m.direction, m.author_name, m.author_avatar, m.body, m.sent_at, u.name AS sent_by_name
        FROM inbox_messages m LEFT JOIN users u ON u.id = m.sent_by WHERE m.thread_id = ? ORDER BY m.sent_at, m.id LIMIT 500`, [t.id]);
   if (t.unread) await query('UPDATE inbox_threads SET unread = 0 WHERE id = ?', [t.id]);
   const replyUntil = t.kind === 'dm' && t.last_inbound_at ? new Date(new Date(t.last_inbound_at).getTime() + DM_WINDOW_MS) : null;
   res.json({
     thread: {
-      id: t.id, kind: t.kind, participant_name: t.participant_name, post_snippet: t.post_snippet, post_permalink: t.post_permalink,
+      id: t.id, kind: t.kind, participant_name: t.participant_name, participant_avatar: t.participant_avatar, platform: acc?.platform, account_name: acc ? (acc.platform === 'instagram' ? `@${acc.username}` : acc.display_name || acc.username) : null, account_avatar: acc?.avatar_url || null, post_snippet: t.post_snippet, post_permalink: t.post_permalink,
       account_id: t.social_account_id, is_hidden: Boolean(t.is_hidden), reply_until: replyUntil, can_reply: t.kind === 'comment' || (replyUntil && replyUntil > new Date()),
     },
     messages,

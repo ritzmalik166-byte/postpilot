@@ -77,7 +77,7 @@ export async function objectExists(id, token, graph = G()) {
     await request(`${graph}/${id}`, { params: { fields: 'id', access_token: token } });
     return true;
   } catch (err) {
-    if (err.code === 100 && (err.subcode === 33 || /does not exist|unsupported get request/i.test(err.message))) return false;
+    if ((err.code === 100 && (err.subcode === 33 || /does not exist|unsupported get request/i.test(err.message))) || err.httpStatus === 404) return false;
     throw err;
   }
 }
@@ -88,8 +88,10 @@ export const getPagePosts = (pageId, pageToken, limit = 10) =>
 // ---- Comments ----------------------------------------------------------------
 
 /** Comments and replies on a Page post, oldest first. */
+/** Comments with the commenter's photo; falls back to no photo if Meta refuses the picture field. */
 export const getComments = (objectId, pageToken, limit = 100) =>
-  get(`${objectId}/comments`, pageToken, { fields: 'id,message,from{id,name},created_time,parent{id}', filter: 'stream', order: 'chronological', limit });
+  get(`${objectId}/comments`, pageToken, { fields: 'id,message,from{id,name,picture.type(normal){url}},created_time,parent{id}', filter: 'stream', order: 'chronological', limit })
+    .catch(() => get(`${objectId}/comments`, pageToken, { fields: 'id,message,from{id,name},created_time,parent{id}', filter: 'stream', order: 'chronological', limit }));
 
 export const replyToComment = (commentId, pageToken, message) => post(`${commentId}/comments`, pageToken, { message });
 
@@ -118,6 +120,17 @@ export const sendMessage = (pageId, pageToken, recipientId, text) =>
     message: JSON.stringify({ text }),
     messaging_type: 'RESPONSE',
   });
+
+/** Name and photo of a person who messaged the Page or Instagram account (Messenger PSID or Instagram IGSID). */
+export async function getProfile(scopedId, pageToken) {
+  for (const fields of ['name,username,profile_pic', 'name,profile_pic', 'name,username']) {
+    try {
+      const { data } = await get(scopedId, pageToken, { fields });
+      return { name: data.name || data.username || null, avatar: data.profile_pic || null };
+    } catch { /* try the next field set */ }
+  }
+  return { name: null, avatar: null };
+}
 
 export const getProfileName = async (scopedId, pageToken) => {
   try {
