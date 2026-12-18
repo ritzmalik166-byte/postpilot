@@ -375,8 +375,17 @@ export async function reply({ workspaceId, user, threadId, text, req }) {
     }
   } catch (err) {
     if (err instanceof HttpError) throw err;
-    logger.warn({ err: err.message, threadId }, 'Inbox reply failed');
-    throw badRequest(`${account.platform === 'facebook' ? 'Facebook' : 'Instagram'} did not accept the reply: ${err.message}`);
+    // Show Meta's own wording and codes, so the person replying (and we) can see exactly why it was refused.
+    const e = err.response?.error || {};
+    const raw = e.message || err.message;
+    const codes = [err.code ?? e.code, err.subcode ?? e.error_subcode].filter((v) => v != null);
+    const where = thread.kind === 'dm' ? (account.platform === 'facebook' ? 'Messenger' : 'Instagram') : (account.platform === 'facebook' ? 'Facebook' : 'Instagram');
+    let hint = '';
+    if (thread.kind === 'dm' && account.platform === 'facebook' && [10, 200, 230, 551].includes(Number(codes[0]))) {
+      hint = ' Until Meta approves pages_messaging, Messenger replies only reach people who have a role on the app.';
+    }
+    logger.warn({ err: raw, code: codes[0], subcode: codes[1], userMsg: e.error_user_msg, threadId, kind: thread.kind }, 'Inbox reply failed');
+    throw badRequest(`${where} did not accept the reply. Meta says: "${raw}"${codes.length ? ` (code ${codes.join(', subcode ')})` : ''}.${hint}`);
   }
 
   await addMessage(thread.id, { externalId: externalId || `local_${Date.now()}`, direction: 'out', authorName: user.name, body: text, sentAt: new Date(), sentBy: user.id });
