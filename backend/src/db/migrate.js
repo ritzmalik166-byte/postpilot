@@ -24,7 +24,10 @@ async function run() {
 
     const [rows] = await conn.query('SELECT name FROM schema_migrations');
     const applied = new Set(rows.map((r) => r.name));
-    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+    // Only real migrations: "007_name.sql". Copies made by Finder ("007_name 2.sql") are skipped, or they would run twice.
+    const all = fs.readdirSync(dir).filter((f) => f.endsWith('.sql'));
+    const files = all.filter((f) => /^\d{3}_[A-Za-z0-9_-]+\.sql$/.test(f)).sort();
+    for (const f of all) if (!files.includes(f)) logger.warn(`Skipping ${f}: not a migration file name (a duplicate copy?). Delete it.`);
     let count = 0;
     for (const file of files) {
       if (applied.has(file)) continue;
