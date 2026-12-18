@@ -8,7 +8,7 @@ import { CalendarClock, ShieldCheck, LayoutGrid, MessageSquareText } from 'lucid
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Logo, PlatformIcon } from '@/components/brand';
-import { Button, Input, Field } from '@/components/ui';
+import { Button, Input, Field, PasswordInput } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme';
 
 const POINTS = [
@@ -166,7 +166,7 @@ function Form({ mode, onStep }) {
         </Field>
       )}
       <Field label="Password" error={errors.password} hint={signup ? 'At least 8 characters' : undefined}>
-        <Input type="password" value={values.password} onChange={set('password')} autoComplete={signup ? 'new-password' : 'current-password'} required />
+        <PasswordInput value={values.password} onChange={set('password')} autoComplete={signup ? 'new-password' : 'current-password'} required />
       </Field>
       {signup && <Field label="Brand or agency name" hint="You can add more brands later"><Input value={values.workspaceName} onChange={set('workspaceName')} placeholder="e.g. Ritz Media World" /></Field>}
       {message && !Object.keys(errors).length && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{message}</p>}

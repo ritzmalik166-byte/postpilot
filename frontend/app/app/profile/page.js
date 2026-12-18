@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Smartphone, KeyRound, ShieldCheck, Mail, CalendarDays, Briefcase, Globe2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, PageHeader, Skeleton } from '@/components/ui';
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, PageHeader, Skeleton, PasswordInput } from '@/components/ui';
 import { BrandAvatar } from '@/components/app/BrandParts';
 import { AvatarPicker, DetailFields, TeamSizePicker, TimezoneSelect, UseCasePicker, USE_CASES, useSyncMe } from '@/components/app/ProfileForm';
 
@@ -31,9 +31,9 @@ function PasswordCard() {
       <CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-4 text-primary" />Password</CardTitle><CardDescription>Changing it signs you out on every other device.</CardDescription></CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-          <Field label="Current password" error={errors.current}><Input type="password" value={v.current} onChange={set('current')} autoComplete="current-password" required /></Field>
-          <Field label="New password" error={errors.next} hint="At least 8 characters"><Input type="password" value={v.next} onChange={set('next')} autoComplete="new-password" required /></Field>
-          <Field label="Confirm new password" error={errors.confirm}><Input type="password" value={v.confirm} onChange={set('confirm')} autoComplete="new-password" required /></Field>
+          <Field label="Current password" error={errors.current}><PasswordInput value={v.current} onChange={set('current')} autoComplete="current-password" required /></Field>
+          <Field label="New password" error={errors.next} hint="At least 8 characters"><PasswordInput value={v.next} onChange={set('next')} autoComplete="new-password" required /></Field>
+          <Field label="Confirm new password" error={errors.confirm}><PasswordInput value={v.confirm} onChange={set('confirm')} autoComplete="new-password" required /></Field>
           <div className="sm:col-span-3 lg:col-span-1 xl:col-span-3"><Button type="submit" variant="outline" loading={change.isPending}>Update password</Button></div>
         </form>
       </CardContent>
@@ -99,7 +99,7 @@ function VerifiedContact({ kind, profile, onSaved }) {
         {step === 'form' && (
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); request.mutate(); }}>
             <Field label={cfg.label}><Input {...cfg.input} value={value} onChange={(e) => setValue(e.target.value)} required autoFocus /></Field>
-            <Field label="Current password" hint="Confirms it's really you"><Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
+            <Field label="Current password" hint="Confirms it's really you"><PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
             <div className="flex flex-wrap gap-2 sm:col-span-2">
               <Button type="submit" variant="brand" loading={request.isPending}>Send code</Button>
               <Button type="button" variant="ghost" onClick={reset}>Cancel</Button>

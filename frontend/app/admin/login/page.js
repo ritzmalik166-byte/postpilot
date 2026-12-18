@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Lock, ShieldCheck, Activity, Users, Server } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Button, Input, Field } from '@/components/ui';
+import { Button, Input, Field, PasswordInput } from '@/components/ui';
 import { OtpStep } from '@/components/app/AuthForm';
 import { LogoMark } from '@/components/LogoMark';
 import { ThemeToggle } from '@/components/theme';
@@ -60,7 +60,7 @@ function AdminLoginForm({ onStep }) {
   return (
     <form onSubmit={submit} className="space-y-4">
       <Field label="Admin email" error={errors.email}><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus /></Field>
-      <Field label="Password" error={errors.password}><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></Field>
+      <Field label="Password" error={errors.password}><PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></Field>
       {message && !Object.keys(errors).length && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{message}</p>}
       <Button type="submit" className="w-full" size="lg" loading={busy}><Lock />Sign in to console</Button>
       <p className="text-center text-xs text-muted-foreground">An SMS code is required after your password.</p>

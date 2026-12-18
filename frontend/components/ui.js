@@ -9,7 +9,7 @@ import * as TabsPrimitive from '@radix-ui/react-tabs';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
-import { X, Loader2, ChevronDown, Check, Search } from 'lucide-react';
+import { X, Loader2, ChevronDown, Check, Search, Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // ---- Button ------------------------------------------------------------------
@@ -54,6 +54,21 @@ const field = 'flex w-full rounded-lg border border-input bg-card px-3 text-sm s
 
 export const Input = forwardRef(({ className, ...props }, ref) => <input ref={ref} className={cn(field, 'h-9', !sized(className) && 'max-lg:h-10', className)} {...props} />);
 Input.displayName = 'Input';
+
+/** A password box with an eye button to show or hide what was typed. */
+export const PasswordInput = forwardRef(({ className, ...props }, ref) => {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <Input ref={ref} {...props} type={shown ? 'text' : 'password'} className={cn('pr-10', className)} />
+      <button type="button" onClick={() => setShown((v) => !v)} aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown}
+        className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-md text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </button>
+    </div>
+  );
+});
+PasswordInput.displayName = 'PasswordInput';
 
 export const Textarea = forwardRef(({ className, ...props }, ref) => <textarea ref={ref} className={cn(field, 'min-h-[90px] py-2.5 leading-relaxed', className)} {...props} />);
 Textarea.displayName = 'Textarea';
