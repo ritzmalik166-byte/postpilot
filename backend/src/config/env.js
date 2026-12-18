@@ -26,6 +26,8 @@ const schema = z.object({
 
   REDIS_URL: z.string().optional(),
   SCHEDULER_SWEEP_SECONDS: int(15),
+  // While someone has the inbox open, pull new / removed comments and messages from Meta this often (live sockets).
+  INBOX_LIVE_SYNC_SECONDS: int(30),
   PUBLISH_MAX_ATTEMPTS: int(4),
 
   SESSION_COOKIE_NAME: z.string().default('pp_sid'),

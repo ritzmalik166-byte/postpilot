@@ -6,6 +6,7 @@ import * as fb from '../integrations/facebook/facebook.api.js';
 import { getRecentMedia } from '../integrations/instagram/instagram.api.js';
 import { pageToken } from '../integrations/facebook/facebook.adapter.js';
 import { logActivity } from './activity.js';
+import { emitInbox } from './realtime.js';
 
 /** Meta only accepts a reply to a direct message within 24 hours of the person's last message. */
 export const DM_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -59,18 +60,61 @@ export async function addMessage(threadId, { externalId, direction, authorName =
   return true;
 }
 
+// ---- Removal: posts or comments deleted on Facebook / Instagram ----------------------------
+
+const MAX_EXISTS_CHECKS = 20; // per account per pass, to stay well inside Meta's rate limits
+
+async function deleteThreads(ids) {
+  if (!ids.length) return 0;
+  const r = await query('DELETE FROM inbox_threads WHERE id IN (?)', [ids]);
+  return r.affectedRows || 0;
+}
+
+/**
+ * Remove comment threads whose post or top-level comment no longer exists.
+ * seen: Map of post id -> Set of top-level comment ids, or null when the comment list was cut short
+ * (then only the post itself is trusted, not the absence of a comment).
+ * Posts not in this pass's recent list are asked about one by one (objectExists).
+ */
+async function pruneComments(account, token, seen) {
+  const rows = await query(
+    "SELECT id, external_id, post_external_id FROM inbox_threads WHERE social_account_id = ? AND kind = 'comment' AND post_external_id IS NOT NULL",
+    [account.id]);
+  const gone = [];
+  const unknownPosts = new Map(); // post id -> thread ids
+  for (const t of rows) {
+    if (seen.has(t.post_external_id)) {
+      const tops = seen.get(t.post_external_id);
+      if (tops && !tops.has(String(t.external_id))) gone.push(t.id); // comment deleted
+    } else {
+      if (!unknownPosts.has(t.post_external_id)) unknownPosts.set(t.post_external_id, []);
+      unknownPosts.get(t.post_external_id).push(t.id);
+    }
+  }
+  let checks = 0;
+  for (const [postId, ids] of unknownPosts) {
+    if (checks++ >= MAX_EXISTS_CHECKS) break;
+    if (!(await fb.objectExists(postId, token))) gone.push(...ids); // post deleted
+  }
+  return deleteThreads(gone);
+}
+
 // ---- Pull: used by "Sync" in the inbox and as a safety net behind the webhooks ---------------
 
 async function syncPageComments(account, token) {
   const pageId = account.external_id;
   const { data } = await fb.getPagePosts(pageId, token, 10);
   let added = 0;
+  const seen = new Map();
   for (const p of data.data || []) {
     const { data: c } = await fb.getComments(p.id, token);
+    const tops = c.paging?.next ? null : new Set();
+    seen.set(String(p.id), tops);
     const topOf = new Map(); // comment id -> top-level comment id
     for (const cm of c.data || []) {
       const top = cm.parent?.id ? (topOf.get(cm.parent.id) || cm.parent.id) : cm.id;
       topOf.set(cm.id, top);
+      tops?.add(String(top));
       const own = String(cm.from?.id || '') === String(pageId);
       const threadId = await upsertThread(account, {
         kind: 'comment', externalId: top,
@@ -80,7 +124,7 @@ async function syncPageComments(account, token) {
       if (await addMessage(threadId, { externalId: cm.id, direction: own ? 'out' : 'in', authorName: own ? account.display_name : cm.from?.name || 'Facebook user', body: cm.message, sentAt: cm.created_time })) added += 1;
     }
   }
-  return added;
+  return { added, removed: await pruneComments(account, token, seen) };
 }
 
 async function syncConversations(account, token, platform) {
@@ -105,10 +149,14 @@ async function syncIgComments(account) {
   const token = decrypt(account.access_token_enc);
   const { data } = await getRecentMedia(account.external_id, token, 10);
   let added = 0;
+  const seen = new Map();
   for (const m of data.data || []) {
-    if (!m.comments_count) continue;
+    if (!m.comments_count) { seen.set(String(m.id), new Set()); continue; }
     const { data: c } = await fb.getIgComments(m.id, token);
+    const tops = c.paging?.next ? null : new Set();
+    seen.set(String(m.id), tops);
     for (const cm of c.data || []) {
+      tops?.add(String(cm.id));
       const name = cm.from?.username || cm.username || 'Instagram user';
       const threadId = await upsertThread(account, {
         kind: 'comment', externalId: cm.id, participantId: cm.from?.id || null, participantName: `@${name}`,
@@ -122,14 +170,18 @@ async function syncIgComments(account) {
       }
     }
   }
-  return added;
+  return { added, removed: await pruneComments(account, token, seen) };
 }
 
 /** Pull recent comments and conversations for one account. Each part reports its own error, so one missing permission does not hide the rest. */
 export async function syncAccountInbox(account) {
-  const result = { accountId: account.id, name: account.display_name || account.username, added: 0, errors: [] };
+  const result = { accountId: account.id, name: account.display_name || account.username, added: 0, removed: 0, errors: [] };
   const part = async (label, fn) => {
-    try { result.added += await fn(); } catch (err) { result.errors.push(`${label}: ${err.message}`); }
+    try {
+      const r = await fn();
+      if (typeof r === 'number') result.added += r;
+      else { result.added += r.added || 0; result.removed += r.removed || 0; }
+    } catch (err) { result.errors.push(`${label}: ${err.message}`); }
   };
   if (account.platform === 'facebook') {
     const token = await pageToken(account).catch((err) => { result.errors.push(err.message); return null; });
@@ -196,6 +248,7 @@ export async function reply({ workspaceId, user, threadId, text, req }) {
 
   await addMessage(thread.id, { externalId: externalId || `local_${Date.now()}`, direction: 'out', authorName: user.name, body: text, sentAt: new Date(), sentBy: user.id });
   await query('UPDATE inbox_threads SET unread = 0 WHERE id = ?', [thread.id]);
+  emitInbox(workspaceId, { threadId: thread.id, source: 'reply' });
   await logActivity({
     workspaceId, userId: user.id, category: 'inbox', action: thread.kind === 'dm' ? 'inbox.message_sent' : 'inbox.comment_replied',
     entityType: 'inbox_thread', entityId: thread.id, summary: `Replied to ${thread.participant_name || 'a person'} on ${account.platform === 'facebook' ? 'Facebook' : 'Instagram'}`, req,
@@ -217,6 +270,7 @@ export async function setHidden({ workspaceId, user, threadId, hidden, req }) {
     throw badRequest(`${where} did not accept the change: ${err.message}`);
   }
   await query('UPDATE inbox_threads SET is_hidden = ? WHERE id = ?', [hidden ? 1 : 0, thread.id]);
+  emitInbox(workspaceId, { threadId: thread.id, source: 'hide' });
   await logActivity({
     workspaceId, userId: user.id, category: 'inbox', action: hidden ? 'inbox.comment_hidden' : 'inbox.comment_unhidden',
     entityType: 'inbox_thread', entityId: thread.id, summary: `${hidden ? 'Hid' : 'Unhid'} a comment from ${thread.participant_name || 'a person'} on ${where}`, req,
@@ -244,7 +298,25 @@ async function onDirectMessage(account, ev) {
   });
 }
 
+/** A post or comment was deleted on the Page: drop it from the inbox. */
+async function onPageRemove(account, v) {
+  if (v.item === 'post' || v.item === 'status' || v.item === 'photo' || v.item === 'video') {
+    const postId = v.post_id || v.photo_id || v.video_id;
+    if (!postId) return;
+    await query("DELETE FROM inbox_threads WHERE social_account_id = ? AND kind = 'comment' AND post_external_id = ?", [account.id, String(postId)]);
+  } else if (v.item === 'comment' && v.comment_id) {
+    const id = String(v.comment_id);
+    const r = await query("DELETE FROM inbox_threads WHERE social_account_id = ? AND kind = 'comment' AND external_id = ?", [account.id, id]);
+    if (!r.affectedRows) {
+      await query(
+        `DELETE m FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id
+          WHERE t.social_account_id = ? AND t.kind = 'comment' AND m.external_id = ?`, [account.id, id]);
+    }
+  }
+}
+
 async function onPageComment(account, v) {
+  if (v.verb === 'remove') return onPageRemove(account, v);
   if (v.item !== 'comment' || v.verb !== 'add' || !v.comment_id) return;
   const own = String(v.from?.id || '') === String(account.external_id);
   const top = !v.parent_id || v.parent_id === v.post_id;
@@ -280,8 +352,10 @@ async function onIgComment(account, v) {
 export async function handleWebhook(payload) {
   const platform = payload.object === 'instagram' ? 'instagram' : payload.object === 'page' ? 'facebook' : null;
   if (!platform) return;
+  const touched = new Set();
   for (const entry of payload.entry || []) {
     for (const account of await accountsFor(platform, entry.id)) {
+      touched.add(account.workspace_id);
       for (const ev of entry.messaging || []) {
         await onDirectMessage(account, ev).catch((err) => logger.warn({ err: err.message }, 'Webhook message failed'));
       }
@@ -292,4 +366,5 @@ export async function handleWebhook(payload) {
       }
     }
   }
+  for (const workspaceId of touched) emitInbox(workspaceId, { source: 'webhook' });
 }

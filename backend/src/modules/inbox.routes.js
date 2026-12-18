@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query } from '../config/db.js';
 import { requireWorkspace } from '../middleware/auth.js';
 import { ah, parse } from '../utils/http.js';
+import { emitInbox } from '../services/realtime.js';
 import { DM_WINDOW_MS, loadThread, reply, setHidden, syncWorkspace } from '../services/inbox.service.js';
 
 const router = Router();
@@ -56,7 +57,9 @@ router.post('/threads/:id/hide', requireWorkspace('editor'), ah(async (req, res)
 
 /** Pull recent comments and conversations now. New ones also arrive on their own through Meta webhooks. */
 router.post('/sync', requireWorkspace('editor'), ah(async (req, res) => {
-  res.json({ results: await syncWorkspace(req.workspace.id) });
+  const results = await syncWorkspace(req.workspace.id);
+  if (results.some((r) => r.added || r.removed)) emitInbox(req.workspace.id, { source: 'sync' });
+  res.json({ results });
 }));
 
 export default router;

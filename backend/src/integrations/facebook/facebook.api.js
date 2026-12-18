@@ -68,6 +68,20 @@ export const publishVideo = (pageId, pageToken, fields) =>
   request(`https://graph-video.facebook.com/${env.INSTAGRAM_API_VERSION}/${pageId}/videos`, { method: 'POST', params: { ...fields, access_token: pageToken } });
 
 export const getPost = (postId, token, fields = 'id,permalink_url') => get(postId, token, { fields });
+/**
+ * False only when Meta says the object is gone (deleted post, media or comment: code 100, subcode 33).
+ * Any other error (network, rate limit, token) is thrown, so nothing is removed on a guess.
+ */
+export async function objectExists(id, token, graph = G()) {
+  try {
+    await request(`${graph}/${id}`, { params: { fields: 'id', access_token: token } });
+    return true;
+  } catch (err) {
+    if (err.code === 100 && (err.subcode === 33 || /does not exist|unsupported get request/i.test(err.message))) return false;
+    throw err;
+  }
+}
+
 export const getPagePosts = (pageId, pageToken, limit = 10) =>
   get(`${pageId}/feed`, pageToken, { fields: 'id,message,permalink_url,created_time', limit });
 
