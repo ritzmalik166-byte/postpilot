@@ -8,7 +8,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { randomToken, sha256 } from '../utils/crypto.js';
 import { ah, parse, badRequest, conflict, unauthorized, clientInfo } from '../utils/http.js';
 import { logActivity } from '../services/activity.js';
-import { startChallenge, startFixedChallenge, findChallenge, setPhoneAndSend, resend, verifyCode, normalizePhone } from '../services/otp.service.js';
+import { startChallenge, findChallenge, setPhoneAndSend, resend, verifyCode, normalizePhone } from '../services/otp.service.js';
 
 const router = Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
@@ -104,8 +104,12 @@ router.post('/login', authLimiter, ah(async (req, res) => {
     await logActivity({ userId: user?.id ?? null, category: 'auth', action: 'auth.login_failed', summary: `Failed sign-in for ${body.email}`, req });
     throw unauthorized('Email or password is incorrect');
   }
+  // Meta App Review account: email and password only, no code step (the reviewer cannot receive an SMS).
   if (isReviewLogin(user.email)) {
-    res.status(202).json(await startFixedChallenge({ userId: user.id, code: env.REVIEW_LOGIN_CODE, req }));
+    await startSession(req, res, user.id);
+    const ws = await listWorkspaces(user.id);
+    await logActivity({ workspaceId: ws[0]?.id ?? null, userId: user.id, category: 'auth', action: 'auth.login', summary: `${user.name} signed in (App Review account, no code)`, req });
+    res.json({ user: await one(`SELECT ${USER_FIELDS} FROM users WHERE id = ?`, [user.id]), workspaces: ws });
     return;
   }
   const verified = user.phone && user.phone_verified_at;

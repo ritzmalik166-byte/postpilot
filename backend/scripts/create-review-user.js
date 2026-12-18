@@ -1,6 +1,6 @@
 /**
- * Creates (or resets the password of) the Meta App Review account: the one account that signs in with the
- * fixed code in REVIEW_LOGIN_CODE instead of an SMS.
+ * Creates (or resets the password of) the Meta App Review account: the one account that signs in with
+ * email and password only, with no SMS code step.
  *
  * The account is made an admin of ONE existing brand (default: the one named CONTENAISSANCE), where the
  * Facebook Page and Instagram account are already connected, and is removed from every other brand, so the
@@ -11,7 +11,7 @@
  *   npm run review-user -- 'MyPassw0rd'              # or set your own (8+ characters)
  *   npm run review-user -- 'MyPassw0rd' 'Other brand' # join a different brand (name or id)
  *
- * Needs REVIEW_LOGIN_EMAIL and REVIEW_LOGIN_CODE in .env. Running it again only resets the password and
+ * Needs REVIEW_LOGIN_EMAIL in .env. Running it again only resets the password and
  * re-checks the brand membership; it never touches the brand's connected accounts.
  */
 import crypto from 'node:crypto';
@@ -20,8 +20,8 @@ import { env } from '../src/config/env.js';
 import { query, one, transaction } from '../src/config/db.js';
 
 const email = (env.REVIEW_LOGIN_EMAIL || '').trim().toLowerCase();
-if (!email || !env.REVIEW_LOGIN_CODE) {
-  console.error('Set REVIEW_LOGIN_EMAIL and REVIEW_LOGIN_CODE (6 digits) in backend/.env first.');
+if (!email) {
+  console.error('Set REVIEW_LOGIN_EMAIL in backend/.env first, then restart the API.');
   process.exit(1);
 }
 const password = process.argv[2] || `PP-Review-${crypto.randomBytes(6).toString('base64url')}`;
@@ -61,8 +61,8 @@ console.log(`\n${existing ? 'Password reset for' : 'Created'} the App Review acc
 console.log(`  Sign-in page:  ${env.APP_URL}/login`);
 console.log(`  Email:         ${email}`);
 console.log(`  Password:      ${password}`);
-console.log(`  Code:          ${env.REVIEW_LOGIN_CODE}   (asked after the password; no SMS is sent)`);
-console.log(env.REVIEW_LOGIN_UNTIL ? `  Works until:   ${env.REVIEW_LOGIN_UNTIL}` : '  Works until:   REVIEW_LOGIN_EMAIL / REVIEW_LOGIN_CODE are removed from .env');
+console.log('  Code:          none (email and password only; no SMS is sent)');
+console.log(env.REVIEW_LOGIN_UNTIL ? `  Works until:   ${env.REVIEW_LOGIN_UNTIL}` : '  Works until:   REVIEW_LOGIN_EMAIL is removed from .env');
 console.log(`  Brand:         ${ws.name} (id ${ws.id}), role admin, no other brands`);
 console.log('  Connected:     ' + (accounts.length ? accounts.map((a) => `${a.platform} ${a.display_name || a.username} [${a.status}]`).join(', ') : 'NOTHING — connect the Page and Instagram first'));
 console.log('');
